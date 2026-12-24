@@ -41,6 +41,15 @@ do all four.
 Each claim is labelled as in the report. **[Inference]**: a test whose size was checked and
 found acceptable. **[Descriptive]**: a measured difference, with no significance claim.
 
+> **Update, 2026-12-24 (exploratory).** The findings below are v1.0.0's. Four of its models were
+> trained on two FRED series, which FRED's terms do not allow ([docs/DATA.md](docs/DATA.md)). The
+> project no longer uses FRED data; the development sample was re-run with US Treasury data and
+> without a credit spread. Findings 1 to 4 still hold, with slightly different numbers: the ML models fail
+> conditional coverage in 10 to 12 of 12 cells, none has a lower FZ0 loss than FHS-GJR on P1, all
+> 36 crisis cells are still worse, and the tree-based 99% VaR still stops at 3.5–3.8% in October
+> 2008. Findings 5 (the lockbox opens only once) and 6 were not re-run. Old and new side by
+> side: [docs/RESULTS_LOG.md](docs/RESULTS_LOG.md), last entry.
+
 1. **The ML models' VaR forecasts fail conditional coverage** in 11 or 12 of 12 development
    portfolio × level cells (Christoffersen test) [Inference]. FHS-GJR's conditional-coverage
    null is not rejected in 11 of 12 cells; that is a failure to find miscalibration, not proof
@@ -85,14 +94,14 @@ volatility input rather than a direct tail model), but they are descriptive.
 Comparative findings are descriptive because the comparison tests are mis-sized; "supported"
 holds only within the simulated designs; about ten expected 99% breaches in the lockbox give
 little power; univariate portfolio models; one market history; public data from Yahoo
-Finance and FRED. Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+Finance and the US Treasury (v1.0.0: FRED). Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Yahoo Finance / FRED] -->|alphalab ingest| B[(Immutable raw snapshots<br/>SHA-256 manifests)]
-    B -->|alphalab build| C[Validated returns<br/>and 17 point-in-time features]
+    A[Yahoo Finance / US Treasury] -->|alphalab ingest| B[(Immutable raw snapshots<br/>SHA-256 manifests)]
+    B -->|alphalab build| C[Validated returns<br/>and 15 point-in-time features]
     C -->|alphalab forecast| D[Walk-forward VaR/ES<br/>11 models]
     D -->|alphalab backtest| E[Coverage, ES tests,<br/>FZ0, DM, MCS]
     D -->|alphalab stress / explain / horizon| F[Stress, SHAP,<br/>10-day table]
@@ -135,7 +144,7 @@ results do not reproduce (report §10).
 **Real data** (needs internet; see [docs/DATA.md](docs/DATA.md) for terms of use):
 
 ```bash
-alphalab ingest   --config configs/risk_p1_spy.yaml   # download prices, VIX, FRED spreads
+alphalab ingest   --config configs/risk_p1_spy.yaml   # download prices, VIX, Treasury yields
 alphalab build    --config configs/risk_p1_spy.yaml
 alphalab forecast --config configs/risk_p1_spy.yaml   # development sample only
 alphalab backtest --config configs/risk_p1_spy.yaml
@@ -216,4 +225,5 @@ used for implementation, checking and review, as recorded in the commit history 
 
 Code and documentation: [MIT License](LICENSE), © 2026 Guohuan Yu. The licence covers this
 repository's contents only. Market data are not included and are not covered by it: Yahoo
-Finance and FRED terms apply to any data you download (see [docs/DATA.md](docs/DATA.md)).
+Finance's and the US Treasury website's terms apply to any data you download (see
+[docs/DATA.md](docs/DATA.md)).

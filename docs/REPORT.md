@@ -18,6 +18,12 @@ branch `alphalab-risk`. Every number below was re-checked against the saved resu
 > significance; a frozen calibration study (§6.1) showed these tests over-reject badly on
 > data like ours, so every such statement has been withdrawn or restated.
 
+> **Note added 2026-12-24.** This report describes v1.0.0, and none of its numbers has been
+> changed. Its four feature-based models were trained on two FRED series, which FRED's terms do
+> not allow (`docs/DATA.md`). The project no longer uses FRED data. An exploratory re-run of the
+> development sample without it supports the same main development findings; the lockbox was not
+> re-run. See `docs/RESULTS_LOG.md`, entry of 2026-12-24.
+
 ---
 
 ## Abstract

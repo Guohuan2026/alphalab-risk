@@ -85,7 +85,14 @@ class Run:
     @property
     def name(self) -> str:
         base = PORTFOLIO_LABELS.get(self.portfolio, self.portfolio)
-        return f"{base} · {self.tag}" if self.tag else f"{base} · expanding"
+        name = f"{base} · {self.tag or 'expanding'}"
+        return f"{name} · {self.build_tag}" if self.build_tag else name
+
+    @property
+    def build_tag(self) -> str | None:
+        """The folder is "<time>_<hash>[_<build tag>]"; the tag keeps two builds of the same
+        price snapshot apart (config ``build_tag``)."""
+        return (*self.snapshot.split("_", 2), None)[2]
 
     @property
     def manifest(self) -> dict:

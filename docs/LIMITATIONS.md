@@ -54,9 +54,11 @@ they can distort conclusions.
     P3 results are used. Related: Yahoo shows XIU trading on 2001-09-11 (a partial TSX
     session before the halt), which `exchange_calendars` marks closed; the row is kept and
     flagged as `non_session_date`.
-13. **Feature timing and proxies.** FRED data are the *latest vintage*. That is harmless for
-    market yields, which are not revised, but not point-in-time for macro series (those
-    would need ALFRED vintages). VIX settles at 4:15 pm ET, after the equity close: fine
+13. **Feature timing and proxies.** Treasury yields are read as published today (the *latest
+    vintage*). That is harmless for market yields, which are practically never revised, but
+    would not be point-in-time for macro series. The Treasury gives no 3-month yield for
+    2008-12-10, -18 and -24; the previous day's spread is carried instead of a guess.
+    VIX settles at 4:15 pm ET, after the equity close: fine
     for an end-of-day forecast, not for one produced at 4:00 pm. Range-based variance
     ignores the overnight gap, so it understates total variance. P3 (Canada) uses US
     stress indicators (VIX, US spreads) as global proxies.
@@ -74,6 +76,17 @@ they can distort conclusions.
     HS on the same data matched exactly. Tree splits are sensitive to last-bit floating-point
     differences (likely CPU-specific numerical kernels; not verified). The bit-identical
     reproduction claim therefore holds on the original Mac setup, not across platforms.
+    **A macOS update also ends it (found 2026-12-24).** NumPy and SciPy do their linear
+    algebra in Apple's Accelerate library, which belongs to macOS and not to the locked
+    packages. This Mac went from macOS 26.3.1 to 27.2.1 on 2026-12-02. With the same code,
+    packages and returns, HS and EWMA still match v1.0.0 to the last bit; GARCH-t,
+    GJR-GARCH-t, FHS-GJR and HAR-FHS do not. HAR differs in the 15th digit, the GARCH family
+    usually in the 6th or 7th. The exception is GARCH-t on the rolling window, up to 20% on
+    single days: 31 of its 312 refits fail in one run but not in the other, and after a failed
+    refit the previous parameters are kept. Scores hardly move: mean FZ0 by at most 0.0016
+    (FHS-GJR: 0.00002), and none of the 84 conditional-coverage verdicts changes. The cause is
+    inferred by elimination, not proven: the old macOS is not available here. Repeated runs on
+    the new version are identical.
 
 15. **Late supplementary tests (DQ and Acerbi–Szekely Z2).** Both were pre-registered but
     implemented after the lockbox was opened (2026-11-07 and 2026-11-08), so they are
@@ -146,3 +159,19 @@ they can distort conclusions.
     median-matched design fails. Also unsupported: DQ at 1%, McNeil–Frey in most cells, Z2,
     Kupiec at 1% and IND at 5% for lockbox-length samples. Christoffersen CC remains
     supported everywhere. "Supported" means within the simulated dependence envelope only.
+20. **Features changed after every result was known (2026-12-24, Deviation 11).** FRED's terms
+    do not allow training machine learning on its data, so the credit spread was dropped and
+    the term spread now comes from the US Treasury. The re-run uses the development sample
+    whose results had already been seen: it shows how much the four feature-based models
+    leaned on the credit spread, and is not new out-of-sample evidence. The lockbox was not
+    re-run, so every lockbox number is v1.0.0's, with FRED features. The credit-spread part
+    of H4 can no longer be tested.
+21. **Every tree-model result rests on one draw of luck (found 2026-12-24).** Forests are fitted
+    with one random seed, and boosting reacts to changes in the 16th digit of its inputs. On the
+    re-run's data, seed 1 instead of 0 moves the quantile forest's mean FZ0 by up to 0.39 (60/40,
+    99%) and the RF-volatility hybrid's by up to 0.009. Single dates move more: the hybrid's
+    highest 99% VaR in March 2020 is 7.5% with one seed and 11.0% with the other (v1.0.0: 11.3%).
+    The main development findings are the same with either draw: 10–12 of 12 coverage failures
+    per ML model, 36 of 36 crisis cells worse, the hybrid ahead in calm periods in 11 of 12. Who
+    leads on SPY at 95%, the hybrid or FHS-GJR, is not: the sign changes with the seed. Only one
+    extra draw per setting was made, and none for v1.0.0's own features or the lockbox.

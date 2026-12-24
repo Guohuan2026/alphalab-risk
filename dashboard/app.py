@@ -79,8 +79,14 @@ alpha = st.sidebar.select_slider(
 )
 st.sidebar.divider()
 st.sidebar.caption(
-    "Read-only view of saved results. Rules for every analysis were committed before the "
-    "results existed (docs/RESEARCH_DESIGN.md)."
+    "Read-only view of saved results. "
+    + (
+        "The rules for this re-run were written after the v1.0.0 results were known and before "
+        "it ran (docs/RESEARCH_DESIGN.md, Deviation 11)."
+        if run.build_tag
+        else "Rules for every analysis were committed before the results existed "
+        "(docs/RESEARCH_DESIGN.md)."
+    )
 )
 
 head = D.headline(run, lockbox)
@@ -89,6 +95,12 @@ tabs = st.tabs(["Overview", "Forecasts", "Backtests", "Stress", "Explain", "Lock
 # ---------------------------------------------------------------- overview
 with tabs[0]:
     st.header(run.name)
+    if run.build_tag:
+        st.info(
+            "**Exploratory re-run** (RESEARCH_DESIGN Deviation 11): FRED data was replaced by US "
+            "Treasury data after every result was known. Development sample only. The published "
+            "v1.0.0 results are the runs without this tag."
+        )
     st.markdown(
         "**Can machine-learning models improve portfolio downside-risk forecasts versus "
         "econometric methods, particularly during market stress?** "
@@ -554,7 +566,10 @@ with tabs[4]:
         fig.update_yaxes(gridcolor="rgba(0,0,0,0)")
         st.subheader("Top-10 permutation importance (mean over yearly refits)")
         st.plotly_chart(fig, width="stretch")
-        st.caption("Colour = feature family: " + " · ".join(f"{k}" for k in FAMILY_COLORS))
+        present = {D.FAMILIES.get(f, "other") for f in perm.feature}
+        st.caption(
+            "Colour = feature family: " + " · ".join(k for k in FAMILY_COLORS if k in present)
+        )
         if crit is not None:
             st.dataframe(
                 crit[crit.model == m][["criterion", "value", "passed"]],
@@ -582,7 +597,9 @@ with tabs[4]:
             fig.add_hline(y=0, line=dict(color=INK, width=1))
             style(fig, 380, "Push on VaR vs the model's average", pct=True)
             st.plotly_chart(fig, width="stretch")
-            if m == "mlvol_fhs":
+            if run.build_tag:
+                pass  # the two notes below quote v1.0.0 numbers
+            elif m == "mlvol_fhs":
                 st.caption(
                     "2008: the model refit in Jan 2008 had seen VIX ≤ 45.7, so its VaR stayed capped near 3.8% while "
                     "VIX reached 70 (trees cannot extrapolate). RESULTS_LOG, H4."

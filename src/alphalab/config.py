@@ -6,6 +6,7 @@ run depend on when you pressed Enter.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pandas as pd
 import yaml
 
 from alphalab.core.calendar import get_calendar
+from alphalab.data.providers.treasury import SPREADS
 from alphalab.portfolio.core import REBALANCE_RULES, validate_weights
 from alphalab.risk.engine import EngineSettings
 from alphalab.risk.models import build_model
@@ -44,17 +46,22 @@ class FeaturesConfig:
     """Inputs for risk features (see docs/METHODOLOGY.md §7)."""
 
     yahoo_levels: list[str] = field(default_factory=lambda: ["^VIX"])  # same-day, log changes
-    fred: list[str] = field(default_factory=lambda: ["BAA10Y", "T10Y3M"])  # lagged, differences
-    fred_lag_sessions: int = 1  # FRED publishes the next morning
+    treasury_spreads: list[str] = field(default_factory=lambda: ["T10Y3M"])  # lagged, differences
+    treasury_lag_sessions: int = 1  # day d's yields are used from the next session on
     range_asset: str | None = None  # asset whose OHLC gives range-based variance
 
     def __post_init__(self):
         self.yahoo_levels = [s.strip().upper() for s in self.yahoo_levels]
-        self.fred = [s.strip().upper() for s in self.fred]
+        self.treasury_spreads = [s.strip().upper() for s in self.treasury_spreads]
+        unknown = sorted(set(self.treasury_spreads) - set(SPREADS))
+        if unknown:
+            raise ValueError(f"features.treasury_spreads: {unknown} not in {sorted(SPREADS)}")
         if self.range_asset is not None:
             self.range_asset = self.range_asset.strip().upper()
-        if self.fred and self.fred_lag_sessions < 1:
-            raise ValueError("features.fred_lag_sessions must be >= 1 (FRED publishes next day)")
+        if self.treasury_spreads and self.treasury_lag_sessions < 1:
+            raise ValueError(
+                "features.treasury_lag_sessions must be >= 1 (a day's yields are published late)"
+            )
 
 
 def _default_models() -> list[dict]:
@@ -114,6 +121,9 @@ class Config:
     data_dir: Path = Path("data")
     monthly_min_obs: int = 15
     calendar: str = "XNYS"  # exchange_calendars code, e.g. XNYS, XTSE, XLON
+    # Suffix for the processed and results folders. A second build of the same price snapshot
+    # (e.g. with other features) then never overwrites the first one.
+    build_tag: str | None = None
     provider_options: dict = field(default_factory=dict)
     validation: ValidationConfig = field(default_factory=ValidationConfig)
     portfolio: PortfolioConfig | None = None
@@ -130,6 +140,8 @@ class Config:
         if e.normalize() >= pd.Timestamp.today().normalize():
             raise ValueError("end must be a fixed date in the past for reproducibility")
         self.data_dir = Path(self.data_dir)
+        if self.build_tag is not None and not re.fullmatch(r"[a-z0-9-]+", self.build_tag):
+            raise ValueError("build_tag may only contain a-z, 0-9 and '-' (it names a folder)")
         self.universe = [t.strip().upper() for t in self.universe]
         if len(set(self.universe)) != len(self.universe):
             raise ValueError("universe contains duplicate tickers")
@@ -160,6 +172,11 @@ def load_config(path: str | Path) -> Config:
     port_raw = raw.pop("portfolio", None)
     port = PortfolioConfig(**port_raw) if port_raw else None
     feat_raw = raw.pop("features", None)
+    if feat_raw and "fred" in feat_raw:
+        raise ValueError(
+            "features.fred was removed: FRED's terms do not allow training machine learning on "
+            "its data. Use features.treasury_spreads: [T10Y3M] (RESEARCH_DESIGN Deviation 11)"
+        )
     feat = FeaturesConfig(**feat_raw) if feat_raw is not None else None
     risk_raw = raw.pop("risk", None)
     risk = RiskConfig(**risk_raw) if risk_raw is not None else None

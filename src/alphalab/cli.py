@@ -48,6 +48,13 @@ def main(argv: list[str] | None = None) -> int:
     ]:
         sp = sub.add_parser(name, help=help_)
         sp.add_argument("--config", required=True, help="path to YAML config")
+        if name == "ingest":
+            sp.add_argument(
+                "--levels-from",
+                metavar="SNAPSHOT",
+                help="save only a new FEATURE snapshot: copy the Yahoo levels (VIX) from this "
+                "stored one and download the Treasury yields; prices are not touched",
+            )
         if name == "build":
             sp.add_argument("--snapshot", default="latest", help="snapshot id or 'latest'")
             sp.add_argument("--force", action="store_true", help="build despite validation errors")
@@ -120,10 +127,13 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config)
 
     if args.command == "ingest":
-        info = run_ingest(cfg)
-        print(f"snapshot: {info.snapshot_id}\npath:     {info.path}")
+        if args.levels_from and cfg.features is None:
+            p.error("--levels-from needs a config with a 'features' section")
+        if not args.levels_from:
+            info = run_ingest(cfg)
+            print(f"snapshot: {info.snapshot_id}\npath:     {info.path}")
         if cfg.features is not None:
-            finfo = run_ingest_features(cfg)
+            finfo = run_ingest_features(cfg, levels_from=args.levels_from)
             print(f"features: {finfo.snapshot_id}\npath:     {finfo.path}")
     elif args.command == "build":
         try:

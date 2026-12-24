@@ -812,3 +812,155 @@ environment (uv, Python 3.12.14) with `requirements-lock.txt` only. Results:
 43276195998: success), new uv environment with `requirements-lock.txt`: lint and format clean,
 **341 of 341 offline tests passed**, `make synthetic` (ingest + build) completed, and the
 dashboard launched and showed its "no results found" guidance (no saved results in a clone).
+
+---
+
+## 2026-12-24 — Re-run without FRED data (exploratory, development samples only)
+
+**Why.** FRED's terms do not allow its data to be used to train machine learning, and four
+models here were trained on two FRED series. The owner approved replacing them. Rules, checks and
+reading were written first (RESEARCH_DESIGN Deviation 11), but **after all v1.0.0 results were
+known**. Everything below is exploratory. The v1.0.0 results stay as published.
+
+**Setup.** Term spread from the US Treasury; no credit spread; 15 features instead of 17. Same
+prices and same stored VIX, models, grids, seeds, windows and tests. New feature snapshots:
+`20261224T050933Z_49b4d0ca` (P1), `20261224T050928Z_72f3c59f` (P2), `20261224T050929Z_5f3bfa2d`
+(P3). Results: folders ending in `_treasury`. Boosting ran on one thread; in test fits that gave
+the same forecasts to the last bit as the default. The lockbox was not re-run.
+
+**Check 1, the new spread: passed.** It equals the stored FRED spread on 8,459 of 8,460 common
+days (P1), 6,085 of 6,085 (P2) and 6,769 of 6,770 (P3). The one difference is 0.10 on 1999-10-01.
+The Treasury has no 3-month yield on three days in December 2008; the previous day's spread is used.
+
+**Check 2, the seven models without features: failed as written; cause found.** They should have
+repeated v1.0.0 exactly. HS-250, HS-500 and EWMA did, in all four settings. GARCH-t, GJR-GARCH-t,
+FHS-GJR and HAR-FHS did not. Code, packages and returns are unchanged, and tonight's runs repeat
+exactly. What changed is macOS (26.3.1 to 27.2.1 on 2026-12-02) and with it Apple's maths library,
+which these four use for their fits and the other three do not. Noise in the 16th digit of the
+returns moves the same models by similar amounts. The effect on scores is small: mean FZ0 moves
+by at most 0.0016 (GARCH-t, rolling window), FHS-GJR's by at most 0.00002, and none of the 84
+coverage verdicts changes. The cause is inferred, not proven (LIMITATIONS #14). The four feature
+models were read only after this.
+
+**Yardstick for luck (fixed before the four were read).** Each forest was refitted with another
+random seed, and boosting with its inputs changed only in the 16th digit. "Luck, largest" is the
+biggest resulting change in mean FZ0 for that model and setting. Changes larger than that are in
+**bold**. The lasso has no such luck (it moves in the 13th digit).
+
+Old = v1.0.0, new = re-run. Lower FZ0 is better.
+
+**P1 SPY, expanding window (main)**
+
+| Model | α | Mean FZ0, old → new | Change | Luck, largest | Rank | Hit rate | CC p | Gap to FHS-GJR |
+|---|---|---|---|---|---|---|---|---|
+| Lasso QR (control) | 1.0% | −3.3173 → −3.3437 | **−0.0264** | 0 | 4 → 1 | 1.65% → 1.51% | <0.001 → <0.001 | +0.0206 → −0.0058 |
+| Lasso QR (control) | 2.5% | −3.5169 → −3.5532 | **−0.0363** | 0 | 6 → 3 | 3.55% → 3.60% | <0.001 → <0.001 | +0.0531 → +0.0168 |
+| Lasso QR (control) | 5.0% | −3.5741 → −3.7358 | **−0.1616** | 0 | 10 → 4 | 6.63% → 6.53% | <0.001 → <0.001 | +0.1806 → +0.0189 |
+| Quantile forest | 1.0% | −3.0567 → −3.1453 | **−0.0886** | 0.0265 | 9 → 7 | 1.76% → 1.55% | <0.001 → <0.001 | +0.2812 → +0.1926 |
+| Quantile forest | 2.5% | −3.4223 → −3.4699 | **−0.0475** | 0.0265 | 8 → 7 | 3.40% → 3.44% | <0.001 → <0.001 | +0.1476 → +0.1001 |
+| Quantile forest | 5.0% | −3.6481 → −3.6827 | **−0.0346** | 0.0265 | 7 → 8 | 6.06% → 6.46% | <0.001 → <0.001 | +0.1066 → +0.0720 |
+| Gradient boosting | 1.0% | −3.0299 → −3.0884 | **−0.0584** | 0.0116 | 10 → 10 | 2.92% → 2.62% | <0.001 → <0.001 | +0.3080 → +0.2495 |
+| Gradient boosting | 2.5% | −3.3879 → −3.4154 | **−0.0276** | 0.0116 | 9 → 9 | 5.31% → 4.94% | <0.001 → <0.001 | +0.1821 → +0.1545 |
+| Gradient boosting | 5.0% | −3.6352 → −3.6697 | **−0.0345** | 0.0116 | 8 → 9 | 8.28% → 7.73% | <0.001 → <0.001 | +0.1195 → +0.0850 |
+| RF-vol + FHS | 1.0% | −3.3258 → −3.3154 | **+0.0103** | 0.0089 | 2 → 4 | 1.45% → 1.50% | <0.001 → <0.001 | +0.0121 → +0.0225 |
+| RF-vol + FHS | 2.5% | −3.5615 → −3.5563 | +0.0052 | 0.0089 | 2 → 2 | 3.05% → 3.12% | 0.008 → 0.003 | +0.0084 → +0.0137 |
+| RF-vol + FHS | 5.0% | −3.7562 → −3.7541 | +0.0021 | 0.0089 | 1 → 2 | 5.91% → 5.81% | <0.001 → <0.001 | −0.0015 → +0.0006 |
+
+**P1 SPY, rolling window (1,000 days)**
+
+| Model | α | Mean FZ0, old → new | Change | Luck, largest | Rank | Hit rate | CC p | Gap to FHS-GJR |
+|---|---|---|---|---|---|---|---|---|
+| Lasso QR (control) | 1.0% | −2.9131 → −2.9427 | **−0.0296** | 0 | 9 → 9 | 2.33% → 2.30% | <0.001 → <0.001 | +0.4553 → +0.4257 |
+| Lasso QR (control) | 2.5% | −3.3272 → −3.3554 | **−0.0282** | 0 | 8 → 8 | 3.89% → 3.75% | <0.001 → <0.001 | +0.2622 → +0.2341 |
+| Lasso QR (control) | 5.0% | −3.5534 → −3.4555 | **+0.0979** | 0 | 9 → 11 | 7.13% → 6.73% | <0.001 → <0.001 | +0.2158 → +0.3138 |
+| Quantile forest | 1.0% | −2.7700 → −2.8012 | **−0.0312** | 0.0096 | 10 → 10 | 1.74% → 1.94% | <0.001 → <0.001 | +0.5984 → +0.5673 |
+| Quantile forest | 2.5% | −3.2868 → −3.3074 | **−0.0205** | 0.0096 | 10 → 9 | 3.01% → 3.05% | <0.001 → <0.001 | +0.3027 → +0.2821 |
+| Quantile forest | 5.0% | −3.5604 → −3.5831 | **−0.0227** | 0.0096 | 8 → 8 | 5.52% → 5.52% | <0.001 → <0.001 | +0.2088 → +0.1861 |
+| Gradient boosting | 1.0% | −2.6841 → −2.7468 | **−0.0628** | 0.0136 | 11 → 11 | 3.21% → 2.80% | <0.001 → <0.001 | +0.6844 → +0.6216 |
+| Gradient boosting | 2.5% | −3.2146 → −3.2332 | **−0.0186** | 0.0136 | 11 → 11 | 5.36% → 5.16% | <0.001 → <0.001 | +0.3749 → +0.3563 |
+| Gradient boosting | 5.0% | −3.5212 → −3.5247 | −0.0035 | 0.0136 | 11 → 10 | 8.36% → 7.96% | <0.001 → <0.001 | +0.2480 → +0.2445 |
+| RF-vol + FHS | 1.0% | −3.1873 → −3.2321 | **−0.0448** | 0.0043 | 5 → 5 | 1.39% → 1.27% | <0.001 → 0.002 | +0.1811 → +0.1363 |
+| RF-vol + FHS | 2.5% | −3.4870 → −3.5142 | **−0.0272** | 0.0043 | 5 → 5 | 2.74% → 2.68% | 0.023 → 0.058 | +0.1025 → +0.0753 |
+| RF-vol + FHS | 5.0% | −3.6995 → −3.7196 | **−0.0202** | 0.0043 | 5 → 4 | 5.31% → 5.26% | 0.005 → 0.008 | +0.0697 → +0.0496 |
+
+**P2 60/40**
+
+| Model | α | Mean FZ0, old → new | Change | Luck, largest | Rank | Hit rate | CC p | Gap to FHS-GJR |
+|---|---|---|---|---|---|---|---|---|
+| Lasso QR (control) | 1.0% | −3.5842 → −3.5556 | **+0.0286** | 0 | 7 → 7 | 2.25% → 2.25% | <0.001 → <0.001 | +0.3068 → +0.3353 |
+| Lasso QR (control) | 2.5% | −3.9852 → −3.9749 | **+0.0103** | 0 | 6 → 6 | 3.50% → 3.67% | <0.001 → <0.001 | +0.1389 → +0.1492 |
+| Lasso QR (control) | 5.0% | −4.2556 → −4.2463 | **+0.0093** | 0 | 6 → 6 | 5.99% → 6.16% | <0.001 → <0.001 | +0.0626 → +0.0719 |
+| Quantile forest | 1.0% | −3.3095 → −2.9203 | +0.3892 | 0.3947 | 10 → 11 | 2.20% → 2.32% | <0.001 → <0.001 | +0.5815 → +0.9707 |
+| Quantile forest | 2.5% | −3.8319 → −3.6182 | +0.2138 | 0.3947 | 9 → 11 | 3.50% → 3.81% | <0.001 → <0.001 | +0.2922 → +0.5060 |
+| Quantile forest | 5.0% | −4.1355 → −4.0297 | +0.1058 | 0.3947 | 8 → 10 | 5.84% → 6.16% | <0.001 → <0.001 | +0.1827 → +0.2885 |
+| Gradient boosting | 1.0% | −2.9702 → −3.0161 | **−0.0459** | 0.0237 | 11 → 10 | 3.48% → 3.45% | <0.001 → <0.001 | +0.9207 → +0.8749 |
+| Gradient boosting | 2.5% | −3.6831 → −3.6706 | +0.0124 | 0.0237 | 11 → 10 | 5.36% → 5.53% | <0.001 → <0.001 | +0.4411 → +0.4535 |
+| Gradient boosting | 5.0% | −4.0611 → −4.0270 | **+0.0340** | 0.0237 | 10 → 11 | 8.31% → 8.43% | <0.001 → <0.001 | +0.2571 → +0.2911 |
+| RF-vol + FHS | 1.0% | −3.5846 → −3.5782 | **+0.0064** | 0.0046 | 6 → 6 | 1.91% → 2.00% | <0.001 → <0.001 | +0.3063 → +0.3127 |
+| RF-vol + FHS | 2.5% | −3.9615 → −3.9620 | −0.0004 | 0.0046 | 7 → 7 | 3.60% → 3.52% | <0.001 → <0.001 | +0.1626 → +0.1622 |
+| RF-vol + FHS | 5.0% | −4.2099 → −4.2111 | −0.0012 | 0.0046 | 7 → 7 | 5.94% → 5.79% | <0.001 → <0.001 | +0.1083 → +0.1070 |
+
+**P3 XIU.TO**
+
+| Model | α | Mean FZ0, old → new | Change | Luck, largest | Rank | Hit rate | CC p | Gap to FHS-GJR |
+|---|---|---|---|---|---|---|---|---|
+| Lasso QR (control) | 1.0% | −3.5515 → −3.5421 | **+0.0093** | 0 | 6 → 6 | 1.16% → 1.18% | 0.291 → 0.243 | +0.0876 → +0.0969 |
+| Lasso QR (control) | 2.5% | −3.7606 → −3.7728 | **−0.0123** | 0 | 4 → 3 | 2.85% → 2.73% | 0.053 → 0.589 | +0.0457 → +0.0335 |
+| Lasso QR (control) | 5.0% | −3.9359 → −3.9388 | **−0.0030** | 0 | 4 → 4 | 4.82% → 4.75% | 0.194 → 0.142 | +0.0341 → +0.0311 |
+| Quantile forest | 1.0% | −3.3894 → −3.3824 | +0.0070 | 0.0556 | 8 → 8 | 1.41% → 1.55% | 0.007 → 0.002 | +0.2496 → +0.2567 |
+| Quantile forest | 2.5% | −3.6564 → −3.6564 | 0.0000 | 0.0556 | 9 → 9 | 2.54% → 2.83% | 0.148 → 0.024 | +0.1499 → +0.1499 |
+| Quantile forest | 5.0% | −3.8575 → −3.8705 | −0.0130 | 0.0556 | 9 → 9 | 4.84% → 5.27% | 0.004 → 0.140 | +0.1125 → +0.0994 |
+| Gradient boosting | 1.0% | −3.3808 → −3.3785 | +0.0022 | 0.0165 | 9 → 9 | 2.75% → 2.63% | <0.001 → <0.001 | +0.2583 → +0.2605 |
+| Gradient boosting | 2.5% | −3.6709 → −3.6748 | −0.0039 | 0.0165 | 8 → 8 | 4.53% → 4.53% | <0.001 → <0.001 | +0.1353 → +0.1315 |
+| Gradient boosting | 5.0% | −3.8877 → −3.8818 | +0.0059 | 0.0165 | 8 → 8 | 6.97% → 6.95% | <0.001 → <0.001 | +0.0823 → +0.0881 |
+| RF-vol + FHS | 1.0% | −3.5556 → −3.5463 | **+0.0092** | 0.0077 | 5 → 5 | 1.51% → 1.49% | 0.004 → 0.006 | +0.0835 → +0.0927 |
+| RF-vol + FHS | 2.5% | −3.7644 → −3.7613 | +0.0032 | 0.0077 | 3 → 4 | 3.14% → 3.08% | 0.002 → 0.003 | +0.0419 → +0.0450 |
+| RF-vol + FHS | 5.0% | −3.9428 → −3.9432 | −0.0004 | 0.0077 | 3 → 3 | 5.31% → 5.33% | 0.087 → 0.087 | +0.0272 → +0.0268 |
+
+**Reading [Descriptive].**
+1. **The main development findings of v1.0.0 stand.**
+
+   | Finding | v1.0.0 | Re-run | Re-run, other draw of luck |
+   |---|---|---|---|
+   | Coverage (CC) failures of 12: quantile forest / boosting / hybrid | 11 / 12 / 11 | 11 / 12 / 10 | 11 / 12 / 11 |
+   | FHS-GJR's own failures of 12 | 1 | 1 | same model |
+   | Smallest ML gap to FHS-GJR on P1 (negative = ML better) | −0.0015 | +0.0006 | −0.0036 |
+   | ML worse against FHS-GJR in crises than in calm | 36 of 36 | 36 of 36 | 36 of 36 |
+   | Hybrid ahead of FHS-GJR in calm periods | 11 of 12 | 11 of 12 | 11 of 12 |
+   | ML ahead of the lasso control | 13 of 36 | 10 of 36 | 10 of 36 |
+   | Highest 99% VaR in October 2008: hybrid / FHS-GJR | 3.8% / 14.1% | 3.8% / 14.1% | 3.8% / 14.1% |
+
+2. **The credit spread did not help consistently.** 31 of the 48 changes are larger than luck:
+   22 are better without it and 9 worse (all 12 lasso changes count, since it has no luck). On
+   SPY 19 of 21 are better, on the 60/40 portfolio 5 of 6 are worse. The two SPY settings share
+   the same returns, so they are not independent evidence.
+3. **Who ranks first moved in two of 12 cells, both on SPY.** At 99% the lasso control now leads
+   FHS-GJR by 0.0058, although its coverage is still rejected. At 95% FHS-GJR leads instead of
+   the hybrid, by less than luck. FHS-GJR is first in 11 of 12 cells, as before.
+4. **One day makes most of the lasso's gain.** On 1999-01-06 v1.0.0's lasso had VaR and ES at the
+   safety floor (0.01%). That day alone makes −0.139 of its −0.162 at 95% on SPY. Without the five
+   largest days its changes on SPY are −0.009, −0.003 and +0.010 (95%, 97.5%, 99%), so its first
+   place at 99% should not be read as skill.
+5. **One seed is not enough for the forests.** The quantile forest's jump on 60/40 (+0.39 at 99%)
+   disappears with another seed (−3.315, against −3.310 in v1.0.0), so it says nothing about the
+   credit spread. In March 2020 the hybrid's highest 99% VaR is 7.5% here and 11.0% with the
+   other seed (v1.0.0: 11.3%). This limits v1.0.0 as well (LIMITATIONS #21).
+6. **H4 is still not supported for any model.** Its credit-spread part can no longer be tested.
+
+| Model | Criterion | v1.0.0 | Re-run |
+|---|---|---|---|
+| RF-vol + FHS | C1: top 3 drivers are volatility/VIX | ✅ vix (vix), gk_5 (volatility), gk_1 (volatility) | ✅ vix (vix), gk_5 (volatility), gk_1 (volatility) |
+| RF-vol + FHS | C2: economic signs | ❌ 9/11 positive | ❌ 9/11 positive |
+| RF-vol + FHS | C3: stability ≥ 0.6 | ❌ median Spearman 0.544 | ❌ median Spearman 0.593 |
+| Quantile forest | C1: top 3 drivers are volatility/VIX | ✅ gk_5 (volatility), vix (vix), pk_1 (volatility) | ❌ vix (vix), gk_5 (volatility), dd_252 (other) |
+| Quantile forest | C3: stability ≥ 0.6 | ❌ median Spearman 0.348 | ❌ median Spearman 0.404 |
+| Gradient boosting | C1: top 3 drivers are volatility/VIX | ❌ gk_5 (volatility), vix (vix), baa10y_chg_22 (credit) | ❌ gk_5 (volatility), vix (vix), dd_252 (other) |
+| Gradient boosting | C2: economic signs | ❌ 8/11 positive | ❌ 9/11 positive |
+| Gradient boosting | C3: stability ≥ 0.6 | ✅ median Spearman 0.691 | ✅ median Spearman 0.736 |
+
+   The drawdown feature `dd_252` takes third place for both direct tree models, which costs the
+   quantile forest its C1. The term spread stays minor (never above rank 8 of 15).
+
+**Not done.** The lockbox period with the new features: it was opened once, and a second pass would
+not be held-out evidence. The later ESR audit files were not rebuilt either. The calibration study
+uses no features, so it is unaffected.

@@ -1,4 +1,8 @@
-"""FRED (Federal Reserve Bank of St. Louis) daily series via the public CSV endpoint.
+"""NOT USED SINCE 2026-12-24. FRED's terms do not allow its data to be used to train machine
+learning models, so the pipeline reads US Treasury data instead (``treasury.py``;
+RESEARCH_DESIGN Deviation 11). Nothing imports this module except its own parser test.
+
+FRED (Federal Reserve Bank of St. Louis) daily series via the public CSV endpoint.
 
 No API key is needed. Used for market-stress features:
     BAA10Y  Moody's Baa corporate yield minus 10-year Treasury (credit spread, %)

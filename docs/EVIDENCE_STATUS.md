@@ -3,7 +3,8 @@
 Status as of **2026-11-12** (Milestone 16 calibration, RESEARCH_DESIGN Addition 10;
 previous version 2026-11-11, Addition 9 amendment 11). This page is the authoritative guide
 to how strongly each kind of result in `RESULTS_LOG.md` and `REPORT.md` may be read. It
-changes no number: it classifies them.
+changes no number: it classifies them. Its numbers are v1.0.0's. The re-run of 2026-12-24
+without FRED data (RESEARCH_DESIGN Deviation 11) is exploratory throughout.
 
 **Why this page exists.** The Bayer–Dimitriadis ESR backtest failed its pre-specified
 validation under serially dependent tail hits (amendment 10(k)). That showed a test can be

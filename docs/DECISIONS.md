@@ -242,3 +242,33 @@ default branch with protection (pull requests and passing CI required, no force-
 deletion); a backup tag for the unpushed local commit `251d525` before resetting local `main`;
 keeping `esr-robust-start`; and least-privilege CI permissions. No history rewrite, hook
 bypass, force-push, deletion of research records, lockbox change or live download.
+
+## 2026-12-24 — Owner decision: FRED replaced by US Treasury data
+
+A read-only review of FRED's terms (2026-12-23; a reading, not legal advice) found that they do
+not allow FRED data to be used to train machine learning. The owner chose to switch to US
+Treasury data, without the Moody's credit spread, and to re-run the models that use features,
+rather than to stop using FRED without a re-run. Recorded as RESEARCH_DESIGN Deviation 11 before
+the re-run.
+
+**Not part of the approval, so not done:** deleting the stored FRED copies or
+`providers/fred.py`, committing or pushing, and running the lockbox period again.
+
+**Implementation choices** (made by the coding assistant; no question was sent to Codex):
+1. VIX was copied from the v1.0.0 feature snapshots, not downloaded again. Yahoo revises
+   history, and this way the spreads are the only thing that changed.
+2. `build_tag: treasury` gives the re-run its own folders. Without it, `alphalab build` would
+   have overwritten the v1.0.0 features, because folders were named after the price snapshot.
+3. The three days without a 3-month yield at the Treasury (December 2008) stay empty. They were
+   not filled from the FRED copy or with a guess.
+4. The re-run used one thread for gradient boosting (`OMP_NUM_THREADS=1`), because four runs with
+   ten threads each blocked one another. Test fits of all four feature models gave the same
+   forecasts to the last bit with one thread and with the default.
+5. Check (g)(2) of Deviation 11 failed: only 3 of the 7 models without features matched v1.0.0
+   exactly. As the rule asks, the four feature models were not read until the cause was found:
+   the macOS update of 2026-12-02 (LIMITATIONS #14). Going back to FRED to repeat v1.0.0 on the
+   new macOS was ruled out, since it would train on FRED data again.
+6. Before reading them, a yardstick for luck was added: each forest refitted with another random
+   seed, and boosting with its inputs changed only in the 16th digit. A change counts as an
+   effect of the data switch only if it is larger than the largest such move of the same model
+   in the same setting.

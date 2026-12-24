@@ -1,3 +1,35 @@
+# Run summary — 2026-12-24: FRED data removed
+
+Start 2026-12-23 23:59:55 EST, limit 01:59:55 EST. Branch `alphalab-risk`. Nothing was committed, pushed
+or deleted during the run. The run of 2026-11-11 is kept further down.
+
+**Bottom line.** AlphaLab no longer downloads or trains on FRED data. The term spread comes from the US
+Treasury and the credit spread is gone. All four settings were re-run on the development sample. The main
+development findings of v1.0.0 stand (`docs/RESULTS_LOG.md`, entry of 2026-12-24). Everything is
+exploratory: the change was made after every result was known.
+
+**Done**
+1. Design change recorded before the re-run (RESEARCH_DESIGN, Deviation 11).
+2. New source `providers/treasury.py`, `build_tag` for separate folders, `ingest --levels-from`; tests.
+3. Forecasts, backtests, stress and ten-day tables for P1, P1 rolling, P2 and P3; driver tables for P1.
+4. Checks: 353 offline tests and lint pass; the 28 raw files and all 1,633 v1.0.0 files are unchanged.
+
+**Found on the way**
+- A macOS update ended exact reproduction of the GARCH-type and HAR forecasts (LIMITATIONS #14).
+- Forest results depend on the random seed more than v1.0.0 shows (LIMITATIONS #21).
+
+**Decisions.** The owner approved the switch and the re-run. Codex was not asked anything. The coding
+assistant's own choices are listed in `docs/DECISIONS.md` (2026-12-24).
+
+**Open, for the owner**
+1. Push this work to GitHub.
+2. Delete the FRED copies: three raw feature snapshots, `features_daily.parquet` in the three v1.0.0
+   processed folders, and `providers/fred.py`. After that, v1.0.0's feature models cannot be rebuilt.
+3. The lockbox results of v1.0.0 still rest on FRED features. They were not re-run.
+4. The report PDF is still v1.0.0's and does not carry the new note in `docs/REPORT.md`.
+
+---
+
 # Autonomous run summary — 2026-11-11
 
 > **Historical record (kept for transparency).** This is the log of one AI-assisted

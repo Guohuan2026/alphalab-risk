@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -60,6 +61,16 @@ def test_discover_and_load(results):
     assert mc["days"] > 200 and "mean_vix" not in mc  # synthetic run: no VIX feature
 
 
+def test_two_builds_of_one_snapshot_get_different_names(tmp_path):
+    """The app picks a run by its name, so equal names would hide the second run."""
+    for folder in ("20261106T222941Z_e325d363", "20261106T222941Z_e325d363_treasury"):
+        d = tmp_path / "results" / "p1_spy" / folder
+        d.mkdir(parents=True)
+        (d / "forecasts.parquet").touch()
+    base = "P1 · SPY (headline) · expanding"
+    assert [r.name for r in D.discover_runs(tmp_path)] == [base, f"{base} · treasury"]
+
+
 def test_discover_on_empty_folder(tmp_path):
     assert D.discover_runs(tmp_path) == []
 
@@ -80,6 +91,18 @@ def test_app_runs_without_errors(results, monkeypatch):
     assert not at.exception, at.exception
     assert any("Forecasts per model" in m.label for m in at.metric)
     assert len(at.tabs) == 7
+
+
+def test_app_labels_a_tagged_rerun_as_exploratory(results, tmp_path, monkeypatch):
+    main_run = D.discover_runs(results)[0]
+    for folder in (main_run.snapshot, f"{main_run.snapshot}_treasury"):
+        shutil.copytree(main_run.path, tmp_path / "results" / main_run.portfolio / folder)
+    at = _app(tmp_path, monkeypatch).run()
+    label = "Exploratory re-run"
+    assert not at.exception and not any(label in i.value for i in at.info)  # v1.0.0 comes first
+    at.sidebar.selectbox[0].set_value(f"{main_run.name} · treasury").run()
+    assert not at.exception and any(label in i.value for i in at.info)
+    assert any("Deviation 11" in c.value for c in at.sidebar.caption)
 
 
 def test_app_lockbox_view_and_alpha(results, monkeypatch):

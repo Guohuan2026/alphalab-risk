@@ -118,19 +118,23 @@ deliberately fails the truncation test, and a test checks that it does.
 | Range variance | `pk_1`, `gk_1`, `gk_5`, `gk_22` | Parkinson (ln H/L)²/(4 ln 2); Garman–Klass ½(ln H/L)² − (2 ln 2 − 1)(ln C/O)² | The intraday range is a more efficient variance proxy than r²; split-adjusted OHLC ratios are unaffected by splits |
 | Drawdown | `dd_252` | wealth / trailing-252 max − 1, with wealth = Π(1 + r) built forward | Stress state; never uses vendor backward-adjusted levels |
 | VIX | `vix`, `vix_chg_5` | same-day close; 5-session log change | Option-implied (forward-looking) volatility |
-| Credit / term spreads | `baa10y`, `t10y3m`, `*_chg_22` | FRED, **lagged 1 session**; 22-session difference (spreads can be negative, so no logs) | Funding and recession stress |
+| Term spread | `t10y3m`, `t10y3m_chg_22` | 10-year minus 3-month par yield, US Treasury, **lagged 1 session**; 22-session difference (spreads can be negative, so no logs) | Recession stress |
 
-**Alignment (`align_asof`).** Series dated on their own calendars (FRED observes on
+That makes 15 features. v1.0.0 had 17: it also used FRED's credit spread (`baa10y`, `baa10y_chg_22`)
+and took the term spread from FRED (removed on 2026-12-24, RESEARCH_DESIGN Deviation 11).
+
+**Alignment (`align_asof`).** Series dated on their own calendars (Treasury yields exist on
 bond-market days, VIX on CBOE days) are put onto the portfolio's trading sessions by an
 *as-of* join. The value at session *t* is the latest observation dated on or before the
-session `lag` trading days earlier. Example: a FRED value observed Thursday is published
-Friday morning and so is first used on Friday; with Friday a holiday (Good Friday), it is
-first used the following Monday. A value more than 5 sessions old becomes NaN, so a
+session `lag` trading days earlier. Example: Thursday's yields are based on quotations taken
+at about 3:30 pm and published after that, so they are first used on Friday; with Friday a
+holiday (Good Friday), on the following Monday. A value more than 5 sessions old becomes NaN, so a
 discontinued series cannot pose as a calm market.
 
 **Snapshots.** Feature series are stored like prices (immutable, hashed), in a long
 `date, security_id, value` format under `data/raw/features/`. Every build records which
-feature snapshot it used.
+feature snapshot it used. `build_tag` in a config adds a suffix to the processed and results
+folders, so a second build of the same prices with other features never overwrites the first.
 
 ## 8. Simulated ground truth (GJR-GARCH-t)
 
@@ -362,7 +366,8 @@ flagged and scored, never dropped, so all models stay on the same dates.
   quantile forecasts differed materially from the logged ones (LIMITATIONS #14). Unpinned
   "latest" installs are not reproducible research.
 - **Determinism:** fixed seeds; single-threaded forest prediction; bit-identical refit
-  tests; dev-period forecasts re-checked bit-for-bit in the lockbox runs.
+  tests; dev-period forecasts re-checked bit-for-bit in the lockbox runs. Exact repetition also
+  needs the same macOS version, because Apple's maths library is part of it (LIMITATIONS #14).
 
 ## 17. Engle–Manganelli Dynamic Quantile test (`backtest/coverage.py: dq_test`)
 
