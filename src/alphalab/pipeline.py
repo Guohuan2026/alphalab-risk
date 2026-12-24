@@ -76,7 +76,8 @@ def run_ingest_features(cfg: Config, levels_from: str | None = None) -> Snapshot
     snapshot under data/raw/features/, in the long series format.
 
     ``levels_from``: copy the Yahoo levels from this stored feature snapshot instead of
-    downloading them again. Yahoo revises history, so this keeps VIX exactly as it was.
+    downloading them again. Yahoo revises history, so this keeps VIX exactly as it was. It is
+    also the only way since Yahoo downloads were switched off (``providers/yahoo.py``).
     """
     f = cfg.features
     store = RawSnapshotStore(cfg.data_dir)
@@ -108,7 +109,7 @@ def run_ingest_features(cfg: Config, levels_from: str | None = None) -> Snapshot
 def run_ingest(cfg: Config) -> SnapshotInfo:
     provider = get_provider(cfg.provider, **cfg.provider_options)
     log.info(
-        "fetching %d tickers from %s (%s to %s)",
+        "ingest: %d tickers from %s (%s to %s)",
         len(cfg.universe),
         cfg.provider,
         cfg.start,

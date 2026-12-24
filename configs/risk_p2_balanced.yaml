@@ -3,7 +3,7 @@
 # 30%, LQD IG corporates 10%). All USD-listed ETFs on NYSE/NASDAQ. Monthly rebalance.
 # Bond ETFs start 2002-07-30, so the 1,000-session minimum window still leaves the GFC
 # out-of-sample.
-provider: yahoo
+provider: yahoo          # stored snapshots only: new downloads are switched off (docs/DATA.md)
 universe: [SPY, EFA, IEF, LQD]
 start: "2002-07-01"
 end: "2026-10-30"

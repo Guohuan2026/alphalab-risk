@@ -10,9 +10,12 @@ they can distort conclusions.
    for the risk study, which uses indices and ETFs that did not delist. It remains in the
    sense that we study markets that *survived and grew* (US, Canada). A full fix for
    stock-level work is CRSP with point-in-time membership and delisting returns (`DLRET`).
-2. **Unofficial data source.** `yfinance` scrapes an undocumented Yahoo endpoint. It can
-   rate-limit, change format, or return errors without notice. Treat it as a teaching
-   and prototyping source, never as ground truth.
+2. **The price source may not be downloaded again (found 2026-12-24).** Yahoo's terms do not allow
+   automated collection without its permission. `yfinance`, an unofficial library that reads an
+   undocumented Yahoo address, is not that permission (`docs/DATA.md`). New downloads are switched
+   off. The results rest on copies collected on 2026-11-06, which cannot be extended, refreshed or
+   passed on, so nobody else can rebuild them from this repository. Treat Yahoo's numbers as a
+   teaching and prototyping source, never as ground truth.
 3. **Vendor restatements.** Yahoo re-adjusts history after every new split, and data can
    be silently corrected. Immutable snapshots make *your* runs reproducible, but two
    snapshots taken months apart may legitimately differ.
@@ -36,15 +39,17 @@ they can distort conclusions.
    and rights issues are not modelled separately. Spin-offs in particular can appear as
    large negative price-only days.
 9. **No intraday or point-in-time fundamentals** yet; earnings/book data come later.
-10. **Live path depends on the network.** The Yahoo download path is covered by an
-    offline normalisation test; the live test (`pytest -m network`) passed on the
-    owner's Mac on 2026-11-06 but can break whenever Yahoo changes its API (see #2).
+10. **The Yahoo download path is no longer tested live.** Its live test passed on the owner's Mac
+    in November 2026 and was removed when downloads were switched off (#2). Offline tests cover the
+    refusal, the format conversion and the download loop, with a stand-in for `yfinance`. The one
+    live test left (`pytest -m network`) asks the US Treasury for two yields.
 11. **SPY vs S&P 500 TR index, before 2009 (open).** Our SPY total return tracks `^SP500TR`
     to within 0.13%/yr over 1993–2026 (about the expense ratio), and daily correlation is
     about 0.999 from 2009 on. But in 1993–2008 daily correlation is only 0.94–0.98, with up
     to 59 days a year differing by more than 0.5%. Cause not yet established (closing-time
-    differences or stale index prints are candidates). Because daily risk forecasts are
-    sensitive to this, P1 models will also be run on `^SP500TR` as a robustness check.
+    differences or stale index prints are candidates), and daily risk forecasts are sensitive to
+    this. The check once planned here (the P1 models on `^SP500TR`) is dropped, and no result of it
+    was ever reported: the series came from Yahoo (#2), and S&P's own terms allow personal use only.
 12. **XIU.TO year-end reinvested distributions (resolved 2026-11-06, Clarification 6: 3 dates
     corrected at build).** Some December
     "dividends" (e.g. $0.46 on 2000-12-27, 3.5% of price) come with no price drop. That is

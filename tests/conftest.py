@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import sys
+
 import pandas as pd
 import pytest
 
 from alphalab.data.providers.synthetic import SyntheticProvider
 from alphalab.data.schema import coerce_schema
+
+
+@pytest.fixture(autouse=True)
+def no_way_to_yahoo(monkeypatch):
+    """No test may contact Yahoo, even if the block in providers/yahoo.py is lost one day:
+    ``import yfinance`` fails in every test (docs/DATA.md)."""
+    monkeypatch.setitem(sys.modules, "yfinance", None)
 
 
 def make_prices(rows: list[tuple]) -> pd.DataFrame:

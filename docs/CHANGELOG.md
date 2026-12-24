@@ -3,8 +3,14 @@
 Dates are those of the commits. Research results are logged in full, in the order they were
 seen, in `RESULTS_LOG.md`; this file summarises versions.
 
-## Unreleased (2026-12-24): FRED data removed
+## Unreleased (2026-12-24): FRED data removed, Yahoo downloads stopped
 
+- **Yahoo downloads switched off.** Yahoo's terms do not allow automated collection without its
+  permission (`DATA.md`). `alphalab ingest` now stops with a message, and exit code 2, for any
+  config that asks for Yahoo data; `have_permission: true` under `provider_options` is for someone
+  who has that permission. The setup script and guide end with the offline demo, `make yahoo` is
+  gone, and the only live test left asks the US Treasury. Stored snapshots still build, and no
+  result changed.
 - **Term spread from the US Treasury** (`providers/treasury.py`) instead of FRED, and **no credit
   spread any more** (it was built on Moody's data): 17 features become 15. Reason: FRED's terms
   do not allow training machine learning on its data (`DATA.md`). Recorded as RESEARCH_DESIGN

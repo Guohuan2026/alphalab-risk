@@ -9,6 +9,7 @@ import sys
 import pandas as pd
 
 from alphalab.config import load_config
+from alphalab.data.providers.yahoo import YahooDownloadBlocked
 from alphalab.data.store import RawSnapshotStore
 from alphalab.pipeline import (
     ValidationFailed,
@@ -29,7 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="command", required=True)
 
     for name, help_ in [
-        ("ingest", "download prices (and feature series) into immutable raw snapshots"),
+        (
+            "ingest",
+            "save prices (and feature series) as immutable raw snapshots; Yahoo downloads are "
+            "switched off (docs/DATA.md)",
+        ),
         ("build", "validate a snapshot and build return datasets"),
         ("snapshots", "list saved snapshots for the configured provider"),
         ("forecast", "walk-forward VaR/ES forecasts for every model in the 'risk' section"),
@@ -129,12 +134,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "ingest":
         if args.levels_from and cfg.features is None:
             p.error("--levels-from needs a config with a 'features' section")
-        if not args.levels_from:
-            info = run_ingest(cfg)
-            print(f"snapshot: {info.snapshot_id}\npath:     {info.path}")
-        if cfg.features is not None:
-            finfo = run_ingest_features(cfg, levels_from=args.levels_from)
-            print(f"features: {finfo.snapshot_id}\npath:     {finfo.path}")
+        try:
+            if not args.levels_from:
+                info = run_ingest(cfg)
+                print(f"snapshot: {info.snapshot_id}\npath:     {info.path}")
+            if cfg.features is not None:
+                finfo = run_ingest_features(cfg, levels_from=args.levels_from)
+                print(f"features: {finfo.snapshot_id}\npath:     {finfo.path}")
+        except YahooDownloadBlocked as e:
+            print(f"ingest stopped: {e}", file=sys.stderr)
+            return 2
     elif args.command == "build":
         try:
             out = run_build(cfg, args.snapshot, force=args.force)

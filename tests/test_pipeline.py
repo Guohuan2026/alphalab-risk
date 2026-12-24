@@ -1,6 +1,7 @@
-"""End-to-end: config -> ingest -> build, plus config guards and an opt-in live test."""
+"""End-to-end: config -> ingest -> build, plus config guards and the block on Yahoo downloads."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -8,7 +9,8 @@ import pytest
 
 from alphalab.cli import main
 from alphalab.config import Config, PortfolioConfig, load_config
-from alphalab.pipeline import run_build, run_ingest
+from alphalab.data.providers.yahoo import YahooDownloadBlocked
+from alphalab.pipeline import run_build, run_ingest, run_ingest_features
 
 
 def test_end_to_end_synthetic(config_yaml):
@@ -75,16 +77,23 @@ def test_config_guards(kwargs, msg):
         Config(**{**base, **kwargs})
 
 
-@pytest.mark.network
-def test_yahoo_live_aapl_split(tmp_path):
-    """Run with `pytest -m network`. AAPL 4:1 split on 2020-08-31 must not look like -75%."""
-    from alphalab.data.providers.yahoo import YahooProvider
-    from alphalab.data.validation import validate_prices
-    from alphalab.returns.core import compute_daily_returns
+def test_ingest_refuses_yahoo_and_saves_nothing(config_yaml, capsys):
+    """The real command line: a clear message, exit code 2, no snapshot folder."""
+    text = config_yaml.read_text().replace("provider: synthetic", "provider: yahoo")
+    config_yaml.write_text(text.replace("{seed: 1}", "{pause_seconds: 0}"))
+    assert main(["ingest", "--config", str(config_yaml)]) == 2
+    assert "Yahoo downloads are switched off" in capsys.readouterr().err
+    assert not (load_config(config_yaml).data_dir / "raw").exists()
 
-    df = YahooProvider().fetch(["AAPL"], "2020-08-20", "2020-09-10")
-    assert not df.empty
-    r = compute_daily_returns(df, "split_adjusted").set_index("date")["ret"]
-    assert abs(r.loc["2020-08-31"]) < 0.15
-    rep = validate_prices(df, "split_adjusted")
-    assert rep.ok, rep.summary()
+
+@pytest.mark.parametrize("path", SHIPPED_CONFIGS, ids=lambda p: p.name)
+def test_no_shipped_config_downloads_from_yahoo(path, tmp_path):
+    """Every config in the repository either has no Yahoo data or is refused, VIX included."""
+    cfg = replace(load_config(path), data_dir=tmp_path)
+    if cfg.provider == "yahoo":
+        with pytest.raises(YahooDownloadBlocked):
+            run_ingest(cfg)
+    if cfg.features is not None and cfg.features.yahoo_levels:
+        with pytest.raises(YahooDownloadBlocked):
+            run_ingest_features(cfg)
+    assert list(tmp_path.iterdir()) == []

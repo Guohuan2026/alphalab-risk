@@ -1,3 +1,32 @@
+# Run summary — 2026-12-24, afternoon: Yahoo downloads stopped
+
+Start 15:42 EST, limit 17:42 EST. Branch `alphalab-risk`. The run itself committed, pushed and deleted
+nothing. The FRED run of the same day follows below.
+
+**Bottom line.** AlphaLab no longer downloads from Yahoo Finance, because Yahoo's terms do not allow
+automated collection without its permission. No result, config value or stored data file changed.
+
+**Done**
+1. `alphalab ingest` refuses Yahoo data, VIX included, unless a config declares permission; tests.
+2. The setup script, the setup guide and the Makefile use the offline demo instead of Yahoo.
+3. Public wording corrected: `docs/DATA.md`, `README.md`, `docs/LIMITATIONS.md` (#2, #10, #11), and dated
+   notes in the report and the v1.0.0 release notes.
+4. The rounded real AAPL prices in `tests/test_data.py` are now invented ones.
+5. Checks: 365 offline tests and lint pass. The live test, which now asks only the US Treasury, was not
+   run.
+
+**Decisions.** The owner approved stopping the downloads. Codex was not asked anything. The coding
+assistant's own choices are listed in `docs/DECISIONS.md` (2026-12-24, last entry).
+
+**Open, for the owner**
+1. Push this work. Until then the public repository still tells readers to download from Yahoo.
+2. The v1.0.0 release page on GitHub says the same. It is edited on GitHub, not by a push.
+3. Choose a price source whose terms allow the study, for example licensed data through the university
+   library. It would need a new deviation in the design and a re-run of all 11 models.
+4. The report PDF is still v1.0.0's and does not carry the new note in `docs/REPORT.md`.
+
+---
+
 # Run summary — 2026-12-24: FRED data removed
 
 Start 2026-12-23 23:59:55 EST, limit 01:59:55 EST. Branch `alphalab-risk`. Nothing was committed, pushed

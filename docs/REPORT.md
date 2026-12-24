@@ -23,6 +23,11 @@ branch `alphalab-risk`. Every number below was re-checked against the saved resu
 > not allow (`docs/DATA.md`). The project no longer uses FRED data. An exploratory re-run of the
 > development sample without it supports the same main development findings; the lockbox was not
 > re-run. See `docs/RESULTS_LOG.md`, entry of 2026-12-24.
+>
+> The prices, dividends and VIX values were collected from Yahoo Finance with `yfinance` on
+> 2026-11-06. Yahoo's terms do not allow automated collection without its permission
+> (`docs/DATA.md`), so the project has stopped downloading. The stored copies cannot be
+> published, and the results cannot be rebuilt from the public repository alone.
 
 ---
 

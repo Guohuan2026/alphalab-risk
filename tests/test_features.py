@@ -335,6 +335,21 @@ def test_ingest_can_copy_stored_vix_and_leaves_other_series_behind(config_yaml, 
         pl.run_ingest_features(cfg, levels_from=empty.snapshot_id)
 
 
+def test_ingest_refuses_vix_from_yahoo_before_any_download(config_yaml, monkeypatch, capsys):
+    """Without --levels-from, VIX would come from Yahoo: stop, and do not ask Treasury either."""
+    from alphalab.cli import main
+    from alphalab.data.store import RawSnapshotStore
+
+    def no_treasury(*a, **k):
+        raise AssertionError("nothing may be downloaded")
+
+    monkeypatch.setattr(TreasurySource, "fetch", no_treasury)
+    cfg = _features_cfg(config_yaml)
+    assert main(["ingest", "--config", str(config_yaml)]) == 2
+    assert "Yahoo downloads are switched off" in capsys.readouterr().err
+    assert RawSnapshotStore(cfg.data_dir).list("features") == []
+
+
 def test_build_without_feature_snapshot_says_ingest(config_yaml):
     from alphalab.pipeline import run_build, run_ingest
 
@@ -416,21 +431,7 @@ def test_series_schema_checks():
 
 
 @pytest.mark.network
-def test_live_feature_ingest(tmp_path):
-    """`pytest -m network`: VIX from Yahoo and two yields from the US Treasury, one month."""
-    from alphalab.config import Config, FeaturesConfig, PortfolioConfig
-    from alphalab.pipeline import run_ingest_features
-
-    cfg = Config(
-        provider="yahoo",
-        universe=["SPY"],
-        start="2020-03-01",
-        end="2020-03-31",
-        data_dir=tmp_path,
-        portfolio=PortfolioConfig("p", {"SPY": 1.0}),
-        features=FeaturesConfig(),
-    )
-    df = pd.read_parquet(run_ingest_features(cfg).path / "prices.parquet")
-    vix = df[df["security_id"] == "^VIX"].set_index("date")["value"]
-    assert vix.max() > 70  # VIX closed at 82.69 on 2020-03-16
-    assert (df["security_id"].isin(["UST10Y", "UST3M"])).sum() == 2 * 22  # 22 bond-market days
+def test_live_treasury_yields():
+    """`pytest -m network`: one month of two yields from the US Treasury's own site."""
+    df = TreasurySource().fetch("2020-03-01", "2020-03-31")
+    assert df.groupby("security_id").size().to_dict() == {"UST10Y": 22, "UST3M": 22}  # bond days

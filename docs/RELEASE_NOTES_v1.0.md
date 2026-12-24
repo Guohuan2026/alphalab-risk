@@ -45,3 +45,7 @@ designs; the lockbox has low power at 99%; univariate portfolio models; public d
 `uv pip install -e ".[dev]" -c requirements-lock.txt`, then `make ci`. Real data must be
 downloaded by the user (`docs/DATA.md`); new downloads may differ slightly from the original
 snapshots because Yahoo Finance revises history.
+
+*Added 2026-12-24: please do not download from Yahoo as described above. Its terms do not allow
+automated collection without its permission, and the project has switched these downloads off
+(`docs/DATA.md`).*

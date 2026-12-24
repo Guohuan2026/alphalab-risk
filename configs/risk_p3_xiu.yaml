@@ -1,7 +1,7 @@
 # AlphaLab-Risk P3: Canadian equity, iShares S&P/TSX 60 (XIU.TO), in CAD.
 # Uses the Toronto Stock Exchange calendar (XTSE): Canada Day, Victoria Day, etc.
 # Never mixed with USD assets (no FX handling; see docs/LIMITATIONS.md #6).
-provider: yahoo
+provider: yahoo          # stored snapshots only: new downloads are switched off (docs/DATA.md)
 universe: [XIU.TO]
 start: "1999-10-01"
 end: "2026-10-30"

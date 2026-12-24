@@ -61,8 +61,10 @@ st.sidebar.caption("ML vs econometric VaR / ES forecasting")
 if not runs:
     st.title("AlphaLab-Risk")
     st.info(
-        f"No results found under `{DATA_DIR}/results`. Run the pipeline first, e.g.\n\n"
-        "`alphalab ingest/build/forecast/backtest --config configs/risk_p1_spy.yaml`"
+        f"No results found under `{DATA_DIR}/results`. They are not in the repository, because they "
+        "rest on price data that may not be published (docs/DATA.md).\n\n"
+        "With the stored snapshots, run "
+        "`alphalab build/forecast/backtest --config configs/risk_p1_spy.yaml`."
     )
     st.stop()
 

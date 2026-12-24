@@ -1,4 +1,9 @@
-"""Yahoo Finance provider (via the unofficial ``yfinance`` library).
+"""Yahoo Finance provider (via the unofficial ``yfinance`` library). Downloads are SWITCHED OFF.
+
+Since 2026-12-24 ``fetch`` refuses to contact Yahoo. Its terms do not allow collecting data
+with automated tools without Yahoo's permission, for any purpose, and ``yfinance`` is not that
+permission (docs/DATA.md). Snapshots saved earlier can still be built and analysed. Someone
+who does have permission can set ``have_permission: true`` under ``provider_options``.
 
 What Yahoo actually gives you with ``auto_adjust=False``:
 - ``Close``     : split-adjusted, NOT dividend-adjusted. So the basis is SPLIT_ADJUSTED.
@@ -25,6 +30,19 @@ from alphalab.data.providers.base import DataProvider
 from alphalab.data.schema import PriceBasis, coerce_schema, empty_frame
 
 log = logging.getLogger(__name__)
+
+
+class YahooDownloadBlocked(RuntimeError):
+    """Raised instead of contacting Yahoo: its terms ask for permission first."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Yahoo downloads are switched off, so nothing was requested. Yahoo's terms do not "
+            "allow automated collection without its permission, and yfinance is not that "
+            "permission (docs/DATA.md). To use snapshots you already have, skip `ingest` and run "
+            "`alphalab build`. To try the pipeline without market data, use "
+            "configs/synthetic.yaml."
+        )
 
 
 def normalize_yfinance_history(hist: pd.DataFrame, ticker: str) -> pd.DataFrame:
@@ -68,12 +86,17 @@ class YahooProvider(DataProvider):
     name = "yahoo"
     price_basis = PriceBasis.SPLIT_ADJUSTED
 
-    def __init__(self, pause_seconds: float = 0.5, max_retries: int = 2):
+    def __init__(
+        self, pause_seconds: float = 0.5, max_retries: int = 2, have_permission: bool = False
+    ):
         self.pause_seconds = pause_seconds
         self.max_retries = max_retries
+        self.have_permission = have_permission
         self.failed: list[str] = []
 
     def fetch(self, tickers: Sequence[str], start: str, end: str) -> pd.DataFrame:
+        if self.have_permission is not True:  # strict: a quoted "no" in a config must not pass
+            raise YahooDownloadBlocked
         import yfinance as yf  # lazy import: tests and CRSP users don't need it
 
         # yfinance's `end` is EXCLUSIVE; our interface is inclusive, so add one day.
@@ -114,4 +137,5 @@ class YahooProvider(DataProvider):
             "yfinance_version": yf.__version__,
             "auto_adjust": False,
             "failed_tickers": list(self.failed),
+            "have_permission": self.have_permission,  # what the person who ran it declared
         }
