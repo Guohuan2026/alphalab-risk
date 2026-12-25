@@ -2,7 +2,7 @@
 
 **Research report, draft v2 (2026-11-12)** · supersedes draft v1 (2026-11-07)\
 Guohuan Yu, MSc Finance (supervised-project pathway), HEC Montréal\
-Code, data provenance and full history: `github.com/Guohuan2026/alphalab-risk` (private),
+Code, data provenance and full history: `github.com/Guohuan2026/alphalab-risk` (public),
 branch `alphalab-risk`. Every number below was re-checked against the saved result files
 (`data/results/`) for this draft; the log of results in the order they were seen is
 `docs/RESULTS_LOG.md`.
