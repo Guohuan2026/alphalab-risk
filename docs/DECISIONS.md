@@ -296,3 +296,28 @@ committing or pushing, and changing the v1.0.0 release page on GitHub.
 5. The idea of running the P1 models on `^SP500TR` (LIMITATIONS #11; it was never in the design) was
    dropped.
 6. The report and the v1.0.0 release notes got dated notes. Their old text and numbers stay as they were.
+
+## 2026-12-25 — Owner decision: stored FRED values deleted
+
+FRED's terms end the licence when a term is broken and then ask for every copy to be destroyed (a
+reading, not legal advice). The owner confirmed the list below and ran the deletion.
+
+**Deleted (six files):** `prices.parquet` in the raw feature snapshots `20261106T222947Z_d0d2e72e`,
+`20261106T222959Z_90c50ee0` and `20261106T223017Z_7ee977c7`; `features_daily.parquet` in the v1.0.0
+processed folders `20261106T222941Z_e325d363`, `20261106T222953Z_f1aac997` and
+`20261106T223002Z_8117e9ff`.
+
+**Kept:** the three manifests, which hold hashes but no FRED values; all prices, forecasts and
+results. VIX was in the same raw files. The snapshots of 2026-12-24 hold the same values, compared
+before the deletion. The rule that files in `data/raw/` are never edited still stands: these were
+removed whole by the owner, not changed.
+
+**Consequence:** v1.0.0's four feature-based models can no longer be rebuilt, their lockbox results
+included (LIMITATIONS #20). The dashboard no longer shows the share of days with VIX above 30 for
+v1.0.0 runs. All its pages still open.
+
+**Checked afterwards:** exactly these six files are gone from `data/`, and no other file changed.
+
+**Also approved by the owner on 2026-12-24 and 2026-12-25:** pushing both commits, merging them into
+`main` (pull request 3, merged by the owner), and a dated note on the v1.0.0 release page. No question
+was sent to Codex. The old download code `providers/fred.py` holds no data and stays, unused.

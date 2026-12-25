@@ -170,7 +170,9 @@ they can distort conclusions.
     whose results had already been seen: it shows how much the four feature-based models
     leaned on the credit spread, and is not new out-of-sample evidence. The lockbox was not
     re-run, so every lockbox number is v1.0.0's, with FRED features. The credit-spread part
-    of H4 can no longer be tested.
+    of H4 can no longer be tested. The stored FRED values were deleted on 2026-12-25
+    (`docs/DATA.md`), so nobody can rebuild v1.0.0's four feature-based models any more, their
+    lockbox results included. Their saved forecasts and results are kept.
 21. **Every tree-model result rests on one draw of luck (found 2026-12-24).** Forests are fitted
     with one random seed, and boosting reacts to changes in the 16th digit of its inputs. On the
     re-run's data, seed 1 instead of 0 moves the quantile forest's mean FZ0 by up to 0.39 (60/40,
