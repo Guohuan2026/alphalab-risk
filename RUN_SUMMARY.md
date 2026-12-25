@@ -1,3 +1,64 @@
+# Run summary — 2026-12-24, afternoon: Yahoo downloads stopped
+
+Start 15:42 EST, limit 17:42 EST. Branch `alphalab-risk`. The run itself committed, pushed and deleted
+nothing. The FRED run of the same day follows below.
+
+**Bottom line.** AlphaLab no longer downloads from Yahoo Finance, because Yahoo's terms do not allow
+automated collection without its permission. No result, config value or stored data file changed.
+
+**Done**
+1. `alphalab ingest` refuses Yahoo data, VIX included, unless a config declares permission; tests.
+2. The setup script, the setup guide and the Makefile use the offline demo instead of Yahoo.
+3. Public wording corrected: `docs/DATA.md`, `README.md`, `docs/LIMITATIONS.md` (#2, #10, #11), and dated
+   notes in the report and the v1.0.0 release notes.
+4. The rounded real AAPL prices in `tests/test_data.py` are now invented ones.
+5. Checks: 365 offline tests and lint pass. The live test, which now asks only the US Treasury, was not
+   run.
+
+**Decisions.** The owner approved stopping the downloads. Codex was not asked anything. The coding
+assistant's own choices are listed in `docs/DECISIONS.md` (2026-12-24, last entry).
+
+**Open, for the owner**
+1. Push this work. Until then the public repository still tells readers to download from Yahoo.
+2. The v1.0.0 release page on GitHub says the same. It is edited on GitHub, not by a push.
+3. Choose a price source whose terms allow the study, for example licensed data through the university
+   library. It would need a new deviation in the design and a re-run of all 11 models.
+4. The report PDF is still v1.0.0's and does not carry the new note in `docs/REPORT.md`.
+
+---
+
+# Run summary — 2026-12-24: FRED data removed
+
+Start 2026-12-23 23:59:55 EST, limit 01:59:55 EST. Branch `alphalab-risk`. Nothing was committed, pushed
+or deleted during the run. The run of 2026-11-11 is kept further down.
+
+**Bottom line.** AlphaLab no longer downloads or trains on FRED data. The term spread comes from the US
+Treasury and the credit spread is gone. All four settings were re-run on the development sample. The main
+development findings of v1.0.0 stand (`docs/RESULTS_LOG.md`, entry of 2026-12-24). Everything is
+exploratory: the change was made after every result was known.
+
+**Done**
+1. Design change recorded before the re-run (RESEARCH_DESIGN, Deviation 11).
+2. New source `providers/treasury.py`, `build_tag` for separate folders, `ingest --levels-from`; tests.
+3. Forecasts, backtests, stress and ten-day tables for P1, P1 rolling, P2 and P3; driver tables for P1.
+4. Checks: 353 offline tests and lint pass; the 28 raw files and all 1,633 v1.0.0 files are unchanged.
+
+**Found on the way**
+- A macOS update ended exact reproduction of the GARCH-type and HAR forecasts (LIMITATIONS #14).
+- Forest results depend on the random seed more than v1.0.0 shows (LIMITATIONS #21).
+
+**Decisions.** The owner approved the switch and the re-run. Codex was not asked anything. The coding
+assistant's own choices are listed in `docs/DECISIONS.md` (2026-12-24).
+
+**Open, for the owner**
+1. Push this work to GitHub.
+2. Delete the FRED copies: three raw feature snapshots, `features_daily.parquet` in the three v1.0.0
+   processed folders, and `providers/fred.py`. After that, v1.0.0's feature models cannot be rebuilt.
+3. The lockbox results of v1.0.0 still rest on FRED features. They were not re-run.
+4. The report PDF is still v1.0.0's and does not carry the new note in `docs/REPORT.md`.
+
+---
+
 # Autonomous run summary — 2026-11-11
 
 > **Historical record (kept for transparency).** This is the log of one AI-assisted

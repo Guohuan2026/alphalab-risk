@@ -1,6 +1,8 @@
 """Schema, providers, snapshot store and validation."""
 
+import sys
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -8,10 +10,15 @@ import pytest
 
 from alphalab.data.providers import get_provider
 from alphalab.data.providers.synthetic import SyntheticProvider
-from alphalab.data.providers.yahoo import normalize_yfinance_history
+from alphalab.data.providers.yahoo import (
+    YahooDownloadBlocked,
+    YahooProvider,
+    normalize_yfinance_history,
+)
 from alphalab.data.schema import PriceBasis, SchemaError, check_schema, coerce_schema
 from alphalab.data.store import RawSnapshotStore, content_hash
 from alphalab.data.validation import validate_prices
+from alphalab.returns.core import compute_daily_returns
 
 
 # ---------- schema ----------
@@ -44,30 +51,72 @@ def test_synthetic_has_one_split_and_dividends(synthetic_prices):
     assert (synthetic_prices["dividend"] > 0).sum() > 0
 
 
-def test_yfinance_normalization_offline():
-    # Mimics yf.Ticker(t).history(auto_adjust=False, actions=True) output.
+def _split_history() -> pd.DataFrame:
+    """INVENTED prices in the shape yf.Ticker(t).history(auto_adjust=False, actions=True) returns:
+    a 4-for-1 split on day 3. Yahoo has already split-adjusted every close, so no price jumps."""
     idx = pd.DatetimeIndex(["2020-08-27", "2020-08-28", "2020-08-31"]).tz_localize(
         "America/New_York"
     )
-    hist = pd.DataFrame(
+    return pd.DataFrame(
         {
-            "Open": [126.0, 126.0, 127.6],
-            "High": [127.5, 126.4, 131.0],
-            "Low": [123.8, 124.6, 126.0],
-            "Close": [125.0, 124.8, 129.0],
-            "Adj Close": [122.0, 121.8, 126.0],
-            "Volume": [1e8, 1e8, 2e8],
+            "Open": [50.0, 51.0, 52.0],
+            "High": [52.0, 53.0, 54.0],
+            "Low": [49.0, 50.0, 51.0],
+            "Close": [51.0, 52.0, 53.0],
+            "Adj Close": [50.0, 51.0, 52.0],
+            "Volume": [1e6, 1e6, 2e6],
             "Dividends": [0.0, 0.0, 0.0],
             "Stock Splits": [0.0, 0.0, 4.0],
         },
         index=idx,
     )
-    out = normalize_yfinance_history(hist, "AAPL")
+
+
+def test_yfinance_normalization_offline():
+    out = normalize_yfinance_history(_split_history(), "SPLT")
     check_schema(out)
     assert out["date"].dt.tz is None
     assert list(out["date"].dt.day) == [27, 28, 31]  # tz drop must not shift dates
     assert list(out["split_ratio"]) == [1.0, 1.0, 4.0]
     assert "vendor_adj_close" in out.columns
+    # The split must not look like a 75% loss (checked on live AAPL data until 2026-12-24).
+    ret = compute_daily_returns(out, YahooProvider.price_basis)["ret"]
+    assert ret.iloc[-1] == pytest.approx(53 / 52 - 1)
+
+
+def _fake_yfinance(monkeypatch, history=None) -> list:
+    """A stand-in for the yfinance library. Returns the list of calls it receives."""
+    calls = []
+
+    class Ticker:
+        def __init__(self, ticker):
+            calls.append(ticker)
+
+        def history(self, **kwargs):
+            calls.append(kwargs)
+            return history
+
+    monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(Ticker=Ticker, __version__="fake"))
+    return calls
+
+
+@pytest.mark.parametrize("options", [{}, {"have_permission": False}, {"have_permission": "no"}])
+def test_yahoo_refuses_to_download_without_permission(monkeypatch, options):
+    """Yahoo's terms allow no automated collection without its permission (docs/DATA.md)."""
+    calls = _fake_yfinance(monkeypatch)
+    with pytest.raises(YahooDownloadBlocked, match="docs/DATA.md"):
+        get_provider("yahoo", **options).fetch(["SPLT"], "2020-08-27", "2020-08-31")
+    assert calls == []
+
+
+def test_yahoo_download_loop_still_works_with_permission(monkeypatch):
+    calls = _fake_yfinance(monkeypatch, _split_history())
+    p = get_provider("yahoo", have_permission=True, pause_seconds=0)
+    df = p.fetch(["SPLT"], "2020-08-27", "2020-08-31")
+    pd.testing.assert_frame_equal(df, normalize_yfinance_history(_split_history(), "SPLT"))
+    assert calls[0] == "SPLT" and calls[1]["auto_adjust"] is False
+    assert calls[1]["end"] == "2020-09-01"  # yfinance's end is exclusive, ours is inclusive
+    assert p.failed == [] and p.metadata()["have_permission"] is True
 
 
 def test_yfinance_empty_history():

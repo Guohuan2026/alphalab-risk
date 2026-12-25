@@ -95,8 +95,8 @@ Smoke test: proves the package and key libraries import, and prints versions.
 ```bash
 python -m pytest -q
 ```
-Runs the 41 offline unit tests in `tests/`. `-q` = quiet output. Expected:
-`41 passed, 1 deselected` (the deselected one is the live-network test).
+Runs all offline tests in `tests/` (a few minutes). `-q` = quiet output. Expected: everything
+passes and `1 deselected`. The deselected one is the live test described below.
 
 ```bash
 ruff check . && ruff format --check .
@@ -113,24 +113,19 @@ under `data/raw/synthetic/<id>/`; `build` validates it and writes return files u
 `data/processed/synthetic/<id>/`. Expected: `validation: no issues` and a `processed:` path.
 
 ```bash
-python -m pytest -m network -q
-```
-Live test: downloads AAPL around its 4-for-1 split (2020-08-31) and checks the split
-day's return is not a fake −75%. Needs internet. If Yahoo rate-limits you, wait a few
-minutes and retry; yfinance is unofficial and occasionally breaks.
-
-```bash
-alphalab ingest --config configs/yahoo_us_core.yaml
-alphalab build  --config configs/yahoo_us_core.yaml
-```
-Real data: 7 tickers, 2015-01-01 to 2026-10-30. Expect some **warnings** (not errors):
-`vendor_adj_mismatch` on a few dividend days is normal (see METHODOLOGY §3). Inspect
-`data/processed/yahoo/<id>/validation_report.csv`.
-
-```bash
-alphalab snapshots --config configs/yahoo_us_core.yaml
+alphalab snapshots --config configs/synthetic.yaml
 ```
 Lists the snapshot IDs you have. `build --snapshot <id>` rebuilds from a specific one.
+
+**No step above downloads market data.** Yahoo's terms do not allow automated collection
+without its permission, so `alphalab ingest` stops with a message when a config asks for
+Yahoo data. [DATA.md](DATA.md) explains why and what that means for the results.
+
+```bash
+python -m pytest -m network -q
+```
+Optional live test (needs internet): asks the US Treasury's own website for one month of two
+bond yields.
 
 ## 4. VS Code
 
@@ -150,7 +145,7 @@ import glob
 
 import pandas as pd
 
-out = sorted(glob.glob("data/processed/yahoo/*"))[-1]
+out = sorted(glob.glob("data/processed/synthetic/*"))[-1]
 m = pd.read_parquet(f"{out}/returns_monthly.parquet")
 print(m.tail())
 print(m.describe().T[["mean", "std"]] * [12, 12**0.5])  # rough annualised mean / vol
@@ -164,5 +159,5 @@ print(m.describe().T[["mean", "std"]] * [12, 12**0.5])  # rough annualised mean 
 | `ModuleNotFoundError: alphalab` *inside* the venv, in `~/Documents` | iCloud marked the venv's `.pth` files hidden. Keep the venv outside iCloud: run `bash scripts/setup_mac.sh` (creates `~/.venvs/alphalab` and links `.venv` to it) |
 | `zsh: no matches found: .[dev]` | missing quotes → `pip install -e ".[dev]"` |
 | `end must be a fixed date in the past` | intended: set `end` to a past date in the YAML |
-| Yahoo returns nothing / 429 | rate-limited or API change → wait; `pip install -U yfinance` |
+| `ingest stopped: Yahoo downloads are switched off` | intended: Yahoo's terms (see [DATA.md](DATA.md)) → use `configs/synthetic.yaml` |
 | `content hash mismatch` | a raw file was edited; re-ingest instead of editing raw data |

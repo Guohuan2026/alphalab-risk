@@ -34,6 +34,7 @@ FAMILIES: dict[str, str] = {
         for f in ("rv_1", "rv_5", "rv_22", "rv_66", "abs_ret", "pk_1", "gk_1", "gk_5", "gk_22")
     },
     **{f: "vix" for f in ("vix", "vix_chg_5")},
+    # v1.0.0 results only: the credit spread was removed on 2026-12-24 (Deviation 11).
     **{f: "credit" for f in ("baa10y", "baa10y_chg_22")},
     **{f: "other" for f in ("ret", "dd_252", "t10y3m", "t10y3m_chg_22")},
 }

@@ -15,6 +15,7 @@ the **minimum viable study** is P1 (SPY), h = 1 day, VaR 1%/5%, ES 2.5%.
    PIT-tested; configs for P1 (SPY), P2 (60/40 balanced), P3 (XIU.TO).
 2. ✅ **Features** (`features/`, `providers/fred.py`): HAR realized variance, range-based
    variance, VIX, credit and term spreads (FRED, lagged one session); every feature PIT-tested.
+   *(FRED removed on 2026-12-24: `providers/treasury.py`, RESEARCH_DESIGN Deviation 11.)*
    Synthetic GARCH-t generator with known true VaR/ES for model tests.
 3. ✅ **Risk-model interface + forecast engine** (`risk/`): expanding/rolling windows, refit
    schedule, engine-level truncation test; HS and EWMA baselines.

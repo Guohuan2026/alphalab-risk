@@ -16,8 +16,8 @@ Feature families
    models learn the scale, but this is a stated limitation.
 3. Drawdown: value relative to its trailing 252-session high, using the portfolio's
    FORWARD-built wealth index (never a vendor's backward-adjusted level).
-4. Market-stress levels: VIX (level, 5-session log change) and FRED spreads (level, 22-session
-   change). Spreads use differences, not log changes, because they can be negative.
+4. Market-stress levels: VIX (level, 5-session log change) and Treasury spreads (level,
+   22-session change). Spreads use differences, not log changes: they can be negative.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 from alphalab.core.calendar import DEFAULT_CALENDAR, get_calendar
+from alphalab.data.providers.treasury import SPREADS
 
 RV_WINDOWS = (5, 22, 66)
 RANGE_WINDOWS = (5, 22)
@@ -35,7 +36,7 @@ DRAWDOWN_WINDOW = 252
 
 
 def series_name(raw: str) -> str:
-    """Column name for a source series: '^VIX' -> 'vix', 'BAA10Y' -> 'baa10y'."""
+    """Column name for a source series: '^VIX' -> 'vix', 'T10Y3M' -> 't10y3m'."""
     return raw.strip().lstrip("^").lower().replace(".", "_").replace("-", "_")
 
 
@@ -49,8 +50,8 @@ def align_asof(
     """Put an irregularly dated series onto trading sessions without look-ahead.
 
     The value at session t is the latest observation dated on or before the session
-    ``lag_sessions`` trading days earlier (lag 1 = "yesterday's FRED value, published this
-    morning"). If that observation is more than ``max_stale_sessions`` sessions old, the
+    ``lag_sessions`` trading days earlier (lag 1 = "the latest value dated yesterday or
+    before"). If that observation is more than ``max_stale_sessions`` sessions old, the
     result is NaN instead of an endlessly carried-forward number (a discontinued series
     must not look like a calm market).
     """
@@ -123,8 +124,8 @@ def assemble_inputs(
     ret: pd.Series,
     series_long: pd.DataFrame,
     yahoo_levels: Sequence[str] = (),
-    fred: Sequence[str] = (),
-    fred_lag_sessions: int = 1,
+    treasury_spreads: Sequence[str] = (),
+    treasury_lag_sessions: int = 1,
     ohlc: pd.DataFrame | None = None,
     calendar: str = DEFAULT_CALENDAR,
 ) -> pd.DataFrame:
@@ -133,18 +134,24 @@ def assemble_inputs(
     - ``ret``: portfolio returns; its index defines the sessions.
     - ``series_long``: long [date, security_id, value] frame (a feature snapshot).
     - Yahoo levels (VIX) are same-day (lag 0): published at the close of t.
-    - FRED series are lagged ``fred_lag_sessions`` (published the next morning).
+    - Treasury spreads (long minus short yield) are lagged ``treasury_lag_sessions``.
     - ``ohlc``: optional date-indexed open/high/low/close of one asset (exact-date match;
       a missing day stays NaN rather than borrowing another day's range).
     """
     idx = pd.DatetimeIndex(ret.index)
     x = pd.DataFrame({"ret": ret.to_numpy()}, index=idx)
     by_id = {sid: g.set_index("date")["value"] for sid, g in series_long.groupby("security_id")}
-    for raw, lag in [*((s, 0) for s in yahoo_levels), *((s, fred_lag_sessions) for s in fred)]:
-        if raw not in by_id:
-            raise ValueError(f"feature series {raw!r} not in snapshot (have {sorted(by_id)})")
-        x[series_name(raw)] = align_asof(
-            by_id[raw], idx, lag_sessions=lag, calendar=calendar
+    needed = {*yahoo_levels, *(leg for s in treasury_spreads for leg in SPREADS[s])}
+    if absent := sorted(needed - set(by_id)):
+        raise ValueError(f"feature series {absent} not in snapshot (have {sorted(by_id)})")
+    levels = [(raw, by_id[raw], 0) for raw in yahoo_levels]
+    for name in treasury_spreads:
+        long, short = (by_id[leg] for leg in SPREADS[name])
+        # Yields are published to 2 decimals: rounding only removes floating-point noise.
+        levels.append((name, (long - short).round(2), treasury_lag_sessions))
+    for name, values, lag in levels:
+        x[series_name(name)] = align_asof(
+            values, idx, lag_sessions=lag, calendar=calendar
         ).to_numpy()
     if ohlc is not None:
         x = x.join(ohlc[["open", "high", "low", "close"]], how="left")

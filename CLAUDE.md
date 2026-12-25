@@ -12,7 +12,8 @@ Owner is learning: explain what each important command does and why, briefly.
   fails. Never recreate the venv inside the project; `scripts/setup_mac.sh` sets this up.
 
 ## Commands
-- Tests: `python -m pytest -q` (offline); live Yahoo: `python -m pytest -m network -q`
+- Tests: `python -m pytest -q` (offline); live US Treasury: `python -m pytest -m network -q`.
+  Yahoo downloads are switched off (`docs/DATA.md`).
 - Lint/format: `ruff check . && ruff format --check .`
 - Pipeline: `alphalab ingest --config <yaml>` then `alphalab build --config <yaml>`
 

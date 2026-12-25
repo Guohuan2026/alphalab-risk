@@ -20,7 +20,7 @@ from alphalab.backtest.report import evaluate
 from alphalab.config import Config
 from alphalab.data.corrections import apply_corrections
 from alphalab.data.providers import get_provider
-from alphalab.data.providers.fred import FredSource
+from alphalab.data.providers.treasury import TreasurySource
 from alphalab.data.providers.yahoo import YahooProvider
 from alphalab.data.schema import check_series_schema
 from alphalab.data.store import RawSnapshotStore, SnapshotInfo
@@ -49,15 +49,43 @@ def snapshot_request(cfg: Config) -> dict:
 
 def features_request(cfg: Config) -> dict:
     f = cfg.features
-    return {"yahoo_levels": f.yahoo_levels, "fred": f.fred, "start": cfg.start, "end": cfg.end}
+    return {
+        "yahoo_levels": f.yahoo_levels,
+        "treasury_spreads": f.treasury_spreads,
+        "start": cfg.start,
+        "end": cfg.end,
+    }
 
 
-def run_ingest_features(cfg: Config) -> SnapshotInfo:
-    """Download feature series (VIX from Yahoo, spreads from FRED) into ONE immutable
-    snapshot under data/raw/features/, in the long series format."""
+def _stored_levels(cfg: Config, store: RawSnapshotStore, snapshot_id: str):
+    """(rows, provenance) of the Yahoo levels held in an earlier feature snapshot."""
+    old, man = store.load("features", snapshot_id)  # verifies the content hash
+    asked, levels = man["request"], cfg.features.yahoo_levels
+    if (asked["start"], asked["end"]) != (cfg.start, cfg.end):
+        raise ValueError(
+            f"{snapshot_id} covers {asked['start']} to {asked['end']}, not this config"
+        )
+    if missing := set(levels) - set(old["security_id"]):
+        raise ValueError(f"{snapshot_id} has no {sorted(missing)}")
+    copied = {"copied_from_snapshot": snapshot_id, "copied_from_sha256": man["content_sha256"]}
+    return old[old["security_id"].isin(levels)], {**man["provider"]["sources"]["yahoo"], **copied}
+
+
+def run_ingest_features(cfg: Config, levels_from: str | None = None) -> SnapshotInfo:
+    """Put the feature series (VIX from Yahoo, yields from the US Treasury) into ONE immutable
+    snapshot under data/raw/features/, in the long series format.
+
+    ``levels_from``: copy the Yahoo levels from this stored feature snapshot instead of
+    downloading them again. Yahoo revises history, so this keeps VIX exactly as it was. It is
+    also the only way since Yahoo downloads were switched off (``providers/yahoo.py``).
+    """
     f = cfg.features
+    store = RawSnapshotStore(cfg.data_dir)
     parts, sources = [], {}
-    if f.yahoo_levels:
+    if f.yahoo_levels and levels_from is not None:
+        rows, sources["yahoo"] = _stored_levels(cfg, store, levels_from)
+        parts.append(rows)
+    elif f.yahoo_levels:
         yahoo = YahooProvider(**(cfg.provider_options if cfg.provider == "yahoo" else {}))
         px = yahoo.fetch(f.yahoo_levels, cfg.start, cfg.end)
         missing = set(f.yahoo_levels) - (set(px["security_id"]) if len(px) else set())
@@ -65,15 +93,14 @@ def run_ingest_features(cfg: Config) -> SnapshotInfo:
             raise RuntimeError(f"yahoo returned no data for {sorted(missing)}; nothing saved")
         parts.append(px[["date", "security_id", "close"]].rename(columns={"close": "value"}))
         sources["yahoo"] = yahoo.metadata()
-    if f.fred:
-        fred = FredSource()
-        parts.append(fred.fetch(f.fred, cfg.start, cfg.end))
-        sources["fred"] = fred.metadata()
+    if f.treasury_spreads:
+        treasury = TreasurySource()
+        parts.append(treasury.fetch(cfg.start, cfg.end))
+        sources["treasury"] = treasury.metadata()
     df = pd.concat(parts, ignore_index=True)
     df["security_id"] = df["security_id"].astype("string")
     df = df.sort_values(["security_id", "date"], kind="mergesort").reset_index(drop=True)
     meta = {"provider": "features", "price_basis": "n/a (levels)", "sources": sources}
-    store = RawSnapshotStore(cfg.data_dir)
     info = store.save(df, meta, features_request(cfg), validate=check_series_schema)
     log.info("saved feature snapshot %s (%d rows)", info.snapshot_id, len(df))
     return info
@@ -82,7 +109,7 @@ def run_ingest_features(cfg: Config) -> SnapshotInfo:
 def run_ingest(cfg: Config) -> SnapshotInfo:
     provider = get_provider(cfg.provider, **cfg.provider_options)
     log.info(
-        "fetching %d tickers from %s (%s to %s)",
+        "ingest: %d tickers from %s (%s to %s)",
         len(cfg.universe),
         cfg.provider,
         cfg.start,
@@ -96,6 +123,11 @@ def run_ingest(cfg: Config) -> SnapshotInfo:
     if info.manifest["securities_missing"]:
         log.warning("missing securities: %s", info.manifest["securities_missing"])
     return info
+
+
+def _processed_path(cfg: Config, snapshot_id: str) -> Path:
+    name = f"{snapshot_id}_{cfg.build_tag}" if cfg.build_tag else snapshot_id
+    return cfg.data_dir / "processed" / cfg.provider / name
 
 
 def run_build(cfg: Config, snapshot_id: str = "latest", force: bool = False) -> Path:
@@ -113,7 +145,7 @@ def run_build(cfg: Config, snapshot_id: str = "latest", force: bool = False) -> 
     if not report.ok and not force:
         raise ValidationFailed(f"{len(report.errors)} validation error(s); use --force to override")
 
-    out = cfg.data_dir / "processed" / cfg.provider / snapshot_id
+    out = _processed_path(cfg, snapshot_id)
     out.mkdir(parents=True, exist_ok=True)
 
     daily_long = compute_daily_returns(prices, basis)
@@ -147,6 +179,7 @@ def run_build(cfg: Config, snapshot_id: str = "latest", force: bool = False) -> 
                 "built_utc": datetime.now(UTC).isoformat(),
                 "alphalab_version": alphalab.__version__,
                 "source_snapshot": snapshot_id,
+                "build_tag": cfg.build_tag,
                 "source_sha256": manifest["content_sha256"],
                 "price_basis": basis,
                 "validation_errors": len(report.errors),
@@ -175,12 +208,18 @@ def _build_features(cfg: Config, store: RawSnapshotStore, prices, port_ret, out:
         a = prices[prices["security_id"] == f.range_asset].set_index("date")
         ohlc = a[["open", "high", "low", "close"]]
     inputs = assemble_inputs(
-        port_ret, series, f.yahoo_levels, f.fred, f.fred_lag_sessions, ohlc, cfg.calendar
+        port_ret,
+        series,
+        f.yahoo_levels,
+        f.treasury_spreads,
+        f.treasury_lag_sessions,
+        ohlc,
+        cfg.calendar,
     )
     feats = build_features(
         inputs,
         log_change_levels=[series_name(s) for s in f.yahoo_levels],
-        diff_levels=[series_name(s) for s in f.fred],
+        diff_levels=[series_name(s) for s in f.treasury_spreads],
     )
     feats.to_parquet(out / "features_daily.parquet")
     complete = feats.dropna()
@@ -200,7 +239,7 @@ def _build_features(cfg: Config, store: RawSnapshotStore, prices, port_ret, out:
 # ---------- risk forecasting and backtesting ----------
 def _processed_dir(cfg: Config) -> Path:
     snap = RawSnapshotStore(cfg.data_dir).latest(cfg.provider, snapshot_request(cfg))
-    proc = cfg.data_dir / "processed" / cfg.provider / snap
+    proc = _processed_path(cfg, snap)
     if not (proc / "portfolio_daily.parquet").exists():
         raise FileNotFoundError(f"no portfolio_daily.parquet in {proc}; run build first")
     return proc

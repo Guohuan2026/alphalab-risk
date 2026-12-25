@@ -41,6 +41,15 @@ do all four.
 Each claim is labelled as in the report. **[Inference]**: a test whose size was checked and
 found acceptable. **[Descriptive]**: a measured difference, with no significance claim.
 
+> **Update, 2026-12-24 (exploratory).** The findings below are v1.0.0's. Four of its models were
+> trained on two FRED series, which FRED's terms do not allow ([docs/DATA.md](docs/DATA.md)). The
+> project no longer uses FRED data; the development sample was re-run with US Treasury data and
+> without a credit spread. Findings 1 to 4 still hold, with slightly different numbers: the ML models fail
+> conditional coverage in 10 to 12 of 12 cells, none has a lower FZ0 loss than FHS-GJR on P1, all
+> 36 crisis cells are still worse, and the tree-based 99% VaR still stops at 3.5–3.8% in October
+> 2008. Findings 5 (the lockbox opens only once) and 6 were not re-run. Old and new side by
+> side: [docs/RESULTS_LOG.md](docs/RESULTS_LOG.md), last entry.
+
 1. **The ML models' VaR forecasts fail conditional coverage** in 11 or 12 of 12 development
    portfolio × level cells (Christoffersen test) [Inference]. FHS-GJR's conditional-coverage
    null is not rejected in 11 of 12 cells; that is a failure to find miscalibration, not proof
@@ -85,14 +94,17 @@ volatility input rather than a direct tail model), but they are descriptive.
 Comparative findings are descriptive because the comparison tests are mis-sized; "supported"
 holds only within the simulated designs; about ten expected 99% breaches in the lockbox give
 little power; univariate portfolio models; one market history; public data from Yahoo
-Finance and FRED. Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+Finance and the US Treasury (v1.0.0: FRED). Yahoo's terms do not allow automated downloads
+without permission, so these have stopped, and the published results cannot be rebuilt from this
+repository alone ([docs/DATA.md](docs/DATA.md)). Full list:
+[docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Yahoo Finance / FRED] -->|alphalab ingest| B[(Immutable raw snapshots<br/>SHA-256 manifests)]
-    B -->|alphalab build| C[Validated returns<br/>and 17 point-in-time features]
+    A[Yahoo Finance, until Nov 2026<br/>US Treasury] -->|alphalab ingest| B[(Immutable raw snapshots<br/>SHA-256 manifests)]
+    B -->|alphalab build| C[Validated returns<br/>and 15 point-in-time features]
     C -->|alphalab forecast| D[Walk-forward VaR/ES<br/>11 models]
     D -->|alphalab backtest| E[Coverage, ES tests,<br/>FZ0, DM, MCS]
     D -->|alphalab stress / explain / horizon| F[Stress, SHAP,<br/>10-day table]
@@ -111,7 +123,7 @@ flowchart LR
 | Backtests, ES tests, calibration study | `src/alphalab/backtest/` |
 | Stress analysis, interpretability | `src/alphalab/stress/`, `src/alphalab/explain/` |
 | Dashboard | `dashboard/app.py`, `src/alphalab/dashboard/` |
-| Tests (341, offline) | `tests/` |
+| Tests (365, offline) | `tests/` |
 
 The package and command-line tool are called `alphalab` (the project began as an equity
 research platform; that state is preserved at tag `v0.1-equity-research`).
@@ -119,37 +131,38 @@ research platform; that state is preserved at tag `v0.1-equity-research`).
 ## Installation and usage
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). macOS one-shot setup:
-`bash scripts/setup_mac.sh` (its last steps download live data). Manual, any platform:
+`bash scripts/setup_mac.sh` (it ends with the offline demo; no market data are downloaded). Manual,
+any platform:
 
 ```bash
 git clone https://github.com/Guohuan2026/alphalab-risk.git && cd alphalab-risk
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -e ".[dev]" -c requirements-lock.txt   # exact versions behind every result
-make ci                                               # lint + 341 offline tests
+make ci                                               # lint + 365 offline tests
 make synthetic                                        # data pipeline (ingest + build) on synthetic data
 ```
 
 The lock file matters: without it, `quantile-forest` 1.5.0 changes forest quantiles and the
 results do not reproduce (report §10).
 
-**Real data** (needs internet; see [docs/DATA.md](docs/DATA.md) for terms of use):
+**Real data:** `alphalab ingest` no longer downloads from Yahoo Finance, because Yahoo's terms do not
+allow automated collection without its permission ([docs/DATA.md](docs/DATA.md)). The commands below
+work only with the stored price snapshots, which are not part of this repository:
 
 ```bash
-alphalab ingest   --config configs/risk_p1_spy.yaml   # download prices, VIX, FRED spreads
-alphalab build    --config configs/risk_p1_spy.yaml
+alphalab build    --config configs/risk_p1_spy.yaml   # stored snapshots -> returns and features
 alphalab forecast --config configs/risk_p1_spy.yaml   # development sample only
 alphalab backtest --config configs/risk_p1_spy.yaml
 alphalab stress   --config configs/risk_p1_spy.yaml
 ```
 
-Yahoo Finance revises history, so a new download need not match the snapshots behind the
-logged results bit-for-bit; the original snapshots' hashes are recorded in each manifest.
 The lockbox was opened once (2026-11-07) and must not be re-run as if it were held out.
 
 **Calibration study:** `python -m alphalab.backtest.calibration diff` and `... es` (about 1.3
-hours on 4 cores; seed fixed). **Report PDF:** `python -m alphalab.report_pdf` (needs Google
-Chrome, at the macOS default path or set `ALPHALAB_CHROME`, and an internet connection for the
-pinned `marked` and `mermaid` scripts; it stops with an error if the page did not render).
+hours on 4 cores; seed fixed; reads the saved P1 results). **Report PDF:**
+`python -m alphalab.report_pdf` (needs Google Chrome, at the macOS default path or set
+`ALPHALAB_CHROME`, and an internet connection for the pinned `marked` and `mermaid` scripts; it
+stops with an error if the page did not render).
 
 ## Dashboard
 
@@ -187,7 +200,7 @@ evidence status of each statistic:
   walk-forward tuning without leakage, SHAP and permutation importance.
 - **Research integrity:** pre-registration, versioned amendments, held-out evaluation,
   independent review, honest reporting of negative results.
-- **Engineering:** Python package with a CLI, 341 automated tests, look-ahead checks, CI on
+- **Engineering:** Python package with a CLI, 365 automated tests, look-ahead checks, CI on
   GitHub Actions, locked dependencies, hashed data snapshots, Streamlit dashboard.
 
 ## Development process
@@ -207,7 +220,7 @@ used for implementation, checking and review, as recorded in the commit history 
 | [docs/RESULTS_LOG.md](docs/RESULTS_LOG.md) | Every result, in the order it was seen |
 | [docs/METHODOLOGY.md](docs/METHODOLOGY.md) | Methods in detail |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Limitations |
-| [docs/DATA.md](docs/DATA.md) | Data sources, terms of use and how to obtain the data |
+| [docs/DATA.md](docs/DATA.md) | Data sources, terms of use and what can be rebuilt |
 | [docs/SETUP_MACOS.md](docs/SETUP_MACOS.md) | Step-by-step macOS setup |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log and independent reviews |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Changes by version |
@@ -215,5 +228,5 @@ used for implementation, checking and review, as recorded in the commit history 
 ## Licence
 
 Code and documentation: [MIT License](LICENSE), © 2026 Guohuan Yu. The licence covers this
-repository's contents only. Market data are not included and are not covered by it: Yahoo
-Finance and FRED terms apply to any data you download (see [docs/DATA.md](docs/DATA.md)).
+repository's contents only. Market data are not included and are not covered by it: each
+source's own terms apply (see [docs/DATA.md](docs/DATA.md)).

@@ -3,6 +3,28 @@
 Dates are those of the commits. Research results are logged in full, in the order they were
 seen, in `RESULTS_LOG.md`; this file summarises versions.
 
+## Unreleased (2026-12-24): FRED data removed, Yahoo downloads stopped
+
+- **Yahoo downloads switched off.** Yahoo's terms do not allow automated collection without its
+  permission (`DATA.md`). `alphalab ingest` now stops with a message, and exit code 2, for any
+  config that asks for Yahoo data; `have_permission: true` under `provider_options` is for someone
+  who has that permission. The setup script and guide end with the offline demo, `make yahoo` is
+  gone, and the only live test left asks the US Treasury. Stored snapshots still build, and no
+  result changed.
+- **Term spread from the US Treasury** (`providers/treasury.py`) instead of FRED, and **no credit
+  spread any more** (it was built on Moody's data): 17 features become 15. Reason: FRED's terms
+  do not allow training machine learning on its data (`DATA.md`). Recorded as RESEARCH_DESIGN
+  Deviation 11, made after every result was known.
+- **Configs:** `features.treasury_spreads` replaces `features.fred`; the old key now stops with
+  an explanation. New `build_tag`: own processed and results folders, so a second build of the
+  same prices never overwrites the first.
+- **`alphalab ingest --levels-from SNAPSHOT`:** copies the stored VIX into a new feature
+  snapshot instead of downloading it again.
+- **Re-run on the development sample** (exploratory): `RESULTS_LOG.md`. The v1.0.0 results,
+  the lockbox included, are untouched. The dashboard labels the re-run as exploratory.
+- **Exact reproduction ended with a macOS update** (found by the re-run's control check):
+  GARCH-type and HAR forecasts differ slightly from v1.0.0 (LIMITATIONS #14).
+
 ## v1.0.0 (2026-11-12)
 
 First public release (Milestone 18). Package version 1.0.0 (was 0.2.0.dev0).

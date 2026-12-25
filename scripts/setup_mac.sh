@@ -61,17 +61,15 @@ python -m pytest -q || fail "unit tests"
 step "5. Lint"
 ruff check . && ruff format --check . || echo "(lint issues - not fatal)"
 
-step "6. Live Yahoo test"
+# Steps 6 and 7 use generated prices. This script downloads no market data: Yahoo's terms do
+# not allow automated collection without its permission (docs/DATA.md).
+step "6. Offline demo: generate prices and save a snapshot"
 unhide
-python -m pytest -m network -q || fail "network test"
+alphalab ingest --config configs/synthetic.yaml || fail "ingest"
 
-step "7. Yahoo ingest (download + snapshot)"
+step "7. Offline demo: build returns + validation"
 unhide
-alphalab ingest --config configs/yahoo_us_core.yaml || fail "ingest"
-
-step "8. Build returns + validation"
-unhide
-alphalab build --config configs/yahoo_us_core.yaml || fail "build"
+alphalab build --config configs/synthetic.yaml || fail "build"
 
 step "DONE"
 echo "Log saved to $(pwd)/$LOG"

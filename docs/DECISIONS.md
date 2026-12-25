@@ -242,3 +242,57 @@ default branch with protection (pull requests and passing CI required, no force-
 deletion); a backup tag for the unpushed local commit `251d525` before resetting local `main`;
 keeping `esr-robust-start`; and least-privilege CI permissions. No history rewrite, hook
 bypass, force-push, deletion of research records, lockbox change or live download.
+
+## 2026-12-24 — Owner decision: FRED replaced by US Treasury data
+
+A read-only review of FRED's terms (2026-12-23; a reading, not legal advice) found that they do
+not allow FRED data to be used to train machine learning. The owner chose to switch to US
+Treasury data, without the Moody's credit spread, and to re-run the models that use features,
+rather than to stop using FRED without a re-run. Recorded as RESEARCH_DESIGN Deviation 11 before
+the re-run.
+
+**Not part of the approval, so not done:** deleting the stored FRED copies or
+`providers/fred.py`, committing or pushing, and running the lockbox period again.
+
+**Implementation choices** (made by the coding assistant; no question was sent to Codex):
+1. VIX was copied from the v1.0.0 feature snapshots, not downloaded again. Yahoo revises
+   history, and this way the spreads are the only thing that changed.
+2. `build_tag: treasury` gives the re-run its own folders. Without it, `alphalab build` would
+   have overwritten the v1.0.0 features, because folders were named after the price snapshot.
+3. The three days without a 3-month yield at the Treasury (December 2008) stay empty. They were
+   not filled from the FRED copy or with a guess.
+4. The re-run used one thread for gradient boosting (`OMP_NUM_THREADS=1`), because four runs with
+   ten threads each blocked one another. Test fits of all four feature models gave the same
+   forecasts to the last bit with one thread and with the default.
+5. Check (g)(2) of Deviation 11 failed: only 3 of the 7 models without features matched v1.0.0
+   exactly. As the rule asks, the four feature models were not read until the cause was found:
+   the macOS update of 2026-12-02 (LIMITATIONS #14). Going back to FRED to repeat v1.0.0 on the
+   new macOS was ruled out, since it would train on FRED data again.
+6. Before reading them, a yardstick for luck was added: each forest refitted with another random
+   seed, and boosting with its inputs changed only in the 16th digit. A change counts as an
+   effect of the data switch only if it is larger than the largest such move of the same model
+   in the same setting.
+
+## 2026-12-24 — Owner decision: no more downloads from Yahoo Finance
+
+A read-only review of Yahoo's terms (2026-12-24; a reading, not legal advice) found that they do not
+allow automated collection of its data without permission, for any purpose, and that `yfinance` is
+not that permission (`docs/DATA.md`). All prices, dividends and VIX values in the project were
+collected that way on 2026-11-06. The owner chose to stop new downloads and to correct the public
+wording, rather than to leave things as they were.
+
+**Not part of the approval, so not done:** deleting the stored copies, choosing another price source,
+committing or pushing, and changing the v1.0.0 release page on GitHub.
+
+**Implementation choices** (made by the coding assistant; no question was sent to Codex):
+1. The download code stays, behind a switch that is off (`have_permission`, set by no shipped config).
+   Deleting it would also have removed the documented format of the stored snapshots.
+2. The block sits in `YahooProvider.fetch`, the only place that contacts Yahoo, so it covers prices and
+   VIX alike. It runs before `yfinance` is even loaded.
+3. The pre-registered design is not touched: data, hypotheses and models are the same. A new price
+   source would need its own deviation, written before any re-run.
+4. The live AAPL test was removed. The offline format test now uses invented prices, where it had
+   rounded real ones, and also checks that a split does not look like a loss.
+5. The idea of running the P1 models on `^SP500TR` (LIMITATIONS #11; it was never in the design) was
+   dropped.
+6. The report and the v1.0.0 release notes got dated notes. Their old text and numbers stay as they were.

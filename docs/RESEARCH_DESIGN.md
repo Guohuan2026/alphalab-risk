@@ -827,3 +827,34 @@ Format: date · section · change · reason · made before/after seeing affected
     and standardised at T = 6,535 α 1%; Z2 UNSUPPORTED. A post-hoc, non-frozen MCS sanity
     check (11 i.i.d. models) gave 11.7% at nominal 10%. Classification in
     `docs/EVIDENCE_STATUS.md`. Codex post-run review: classifications match the frozen rules.
+11. **2026-12-24 · §2 (H4), §3, §5, §6 · Deviation: FRED data removed; term spread taken from
+    the US Treasury; no Moody's credit spread.** Owner-approved. **Made AFTER all v1.0.0
+    results had been seen, the lockbox included**, so everything that follows from it is
+    EXPLORATORY. Written before the new features were built and before any model was re-run.
+    (a) *Reason (unrelated to any result):* a reading of FRED's terms of use on 2026-12-23
+    (not legal advice) found that they do not allow FRED data to be used to develop or train
+    machine learning, personal and educational use included. Four models here are trained on
+    two FRED series.
+    (b) *Change:* the term spread is computed from the US Treasury's own daily par yield curve
+    (10-year minus 3-month) instead of being downloaded as FRED's `T10Y3M`. It is still lagged
+    one session and keeps its column names (`t10y3m`, `t10y3m_chg_22`). `BAA10Y` is dropped
+    and not replaced: it is built on Moody's Baa yield, whose notice asks for Moody's written
+    consent. 17 features become 15.
+    (c) *Affected:* the four models that use features (`linqr_l1`, `qrf`, `gbq`, `mlvol_fhs`).
+    The other seven never see them.
+    (d) *Not changed:* prices and VIX (the same stored values), models, tuning grids, seeds,
+    refit schedule, windows, scoring rules and tests.
+    (e) *H4:* its credit-spread part can no longer be tested. Criteria C1–C3 (Clarification 5)
+    are applied exactly as frozen to the 15 remaining features.
+    (f) *Scope of the re-run:* the development sample of P1, P1 rolling, P2 and P3, with the H4
+    tables on P1, as in v1.0.0. The lockbox is NOT re-run: it was opened once (2026-11-07),
+    and a second pass would not be held-out evidence.
+    (g) *Checks fixed now, before any new number exists:* (1) the Treasury spread is compared
+    with the stored `T10Y3M` on every common date and every difference is counted; (2) the
+    seven models without features must reproduce their v1.0.0 forecasts exactly; if one does
+    not, the four are not read until the cause is found; (3) for the four, old and new are
+    reported side by side for every portfolio and level: mean FZ0 and its rank, hit rate and
+    conditional-coverage p-value, the FZ0 gap to FHS-GJR, and the H4 criteria.
+    (h) *Reading:* the v1.0.0 results stay as published. The new ones go to separate folders
+    and are reported beside them whichever way they move. None of them replaces a v1.0.0
+    conclusion.

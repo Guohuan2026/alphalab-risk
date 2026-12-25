@@ -3,11 +3,12 @@
 # 30%, LQD IG corporates 10%). All USD-listed ETFs on NYSE/NASDAQ. Monthly rebalance.
 # Bond ETFs start 2002-07-30, so the 1,000-session minimum window still leaves the GFC
 # out-of-sample.
-provider: yahoo
+provider: yahoo          # stored snapshots only: new downloads are switched off (docs/DATA.md)
 universe: [SPY, EFA, IEF, LQD]
 start: "2002-07-01"
 end: "2026-10-30"
 data_dir: data
+build_tag: treasury      # own folders: the v1.0.0 results (FRED spreads) stay untouched
 monthly_min_obs: 15
 calendar: XNYS
 provider_options:
@@ -23,8 +24,8 @@ portfolio:
   rebalance: monthly
 features:
   yahoo_levels: ["^VIX"]
-  fred: [BAA10Y, T10Y3M]
-  fred_lag_sessions: 1
+  treasury_spreads: [T10Y3M]
+  treasury_lag_sessions: 1
   range_asset: SPY       # equity sleeve's range as a stress proxy (no OHLC for a portfolio)
 risk:                    # docs/RESEARCH_DESIGN.md §4-5; `alphalab forecast` then `alphalab backtest`
   alphas: [0.01, 0.025, 0.05]   # tail probabilities: VaR 99% / 97.5% / 95%

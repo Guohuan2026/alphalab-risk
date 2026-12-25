@@ -92,8 +92,8 @@ def check_schema(df: pd.DataFrame) -> None:
 
 # ---------- series schema (non-price data: index levels, macro/market series) ----------
 SERIES_COLUMNS = ["date", "security_id", "value"]
-"""Long format for feature inputs such as VIX or FRED spreads. ``security_id`` holds the
-series name (e.g. ``"^VIX"``, ``"BAA10Y"``). Values may be negative (spreads), so the price
+"""Long format for feature inputs such as VIX or Treasury yields. ``security_id`` holds the
+series name (e.g. ``"^VIX"``, ``"UST10Y"``). Values may be negative (yields), so the price
 rules (positive close, dividends, splits) do not apply."""
 
 

@@ -187,7 +187,7 @@ def test_pipeline_feeds_features_to_linqr(config_yaml):
     config_yaml.write_text(
         config_yaml.read_text()
         + "portfolio: {name: p, weights: {AAA: 0.5, BBB: 0.5}}\n"
-        + "features: {yahoo_levels: [], fred: [], range_asset: AAA}\n"
+        + "features: {yahoo_levels: [], treasury_spreads: [], range_asset: AAA}\n"
         + "risk: {min_train: 260,"
         + " models: [{type: linqr, min_obs: 150}, {type: har, min_obs: 150}]}\n"
     )
