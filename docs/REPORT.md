@@ -22,7 +22,9 @@ branch `alphalab-risk`. Every number below was re-checked against the saved resu
 > changed. Its four feature-based models were trained on two FRED series, which FRED's terms do
 > not allow (`docs/DATA.md`). The project no longer uses FRED data. An exploratory re-run of the
 > development sample without it supports the same main development findings; the lockbox was not
-> re-run. See `docs/RESULTS_LOG.md`, entry of 2026-12-24.
+> re-run. See `docs/RESULTS_LOG.md`, entry of 2026-12-24. The stored FRED values were deleted on
+> 2026-12-25, so these four models can no longer be rebuilt. The rebuild check reported below was
+> made before that.
 >
 > The prices, dividends and VIX values were collected from Yahoo Finance with `yfinance` on
 > 2026-11-06. Yahoo's terms do not allow automated collection without its permission

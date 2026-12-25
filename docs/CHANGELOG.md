@@ -5,6 +5,8 @@ seen, in `RESULTS_LOG.md`; this file summarises versions.
 
 ## Unreleased (2026-12-24): FRED data removed, Yahoo downloads stopped
 
+- **Stored FRED values deleted (2026-12-25).** v1.0.0's four feature-based models can no longer be
+  rebuilt; their saved forecasts and results are kept (`DATA.md`, LIMITATIONS #20). No code changed.
 - **Yahoo downloads switched off.** Yahoo's terms do not allow automated collection without its
   permission (`DATA.md`). `alphalab ingest` now stops with a message, and exit code 2, for any
   config that asks for Yahoo data; `have_permission: true` under `provider_options` is for someone

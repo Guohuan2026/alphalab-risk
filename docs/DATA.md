@@ -9,7 +9,7 @@ a SHA-256 manifest, so a given run's inputs can be identified exactly.
 |---|---|---|---|
 | SPY, EFA, IEF, LQD, XIU.TO daily prices and dividends; ^VIX; ^SP500TR (cross-check only) | Yahoo Finance, collected on 2026-11-06 with the open-source `yfinance` library | Portfolio returns, range-based variance, VIX features | **Not redistributed, and no longer downloaded** since 2026-12-24. See below. |
 | 10-year and 3-month Treasury par yields | US Department of the Treasury, [daily par yield curve](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve) | Term-spread feature (10-year minus 3-month) | US government data; not redistributed here. |
-| BAA10Y (Moody's Baa yield minus 10-year Treasury), T10Y3M (10-year minus 3-month Treasury): **v1.0.0 only** | FRED, Federal Reserve Bank of St. Louis | Nothing since 2026-12-24 | **No longer downloaded or used.** See below. |
+| BAA10Y (Moody's Baa yield minus 10-year Treasury), T10Y3M (10-year minus 3-month Treasury): **v1.0.0 only** | FRED, Federal Reserve Bank of St. Louis | Nothing since 2026-12-24 | **No longer downloaded, used or stored.** See below. |
 | Synthetic prices | Generated in code (`provider: synthetic`) | Tests and the offline demo | Freely reproducible from the code |
 | Simulation study outputs | Generated in code (`alphalab.backtest.calibration`) | Report §6.1 | Reproducible from the code, the seed and the saved P1 results (it reads their list of trading days); not committed |
 
@@ -53,6 +53,10 @@ features, so the two FRED series had to go. (This is the project's reading of th
   empty, so the previous day's spread is carried for one session. Nothing is filled in.
 - **Credit spread:** dropped without a replacement. It is built on Moody's Baa yield, whose notice asks for
   Moody's written consent.
+- **Stored copies:** deleted on 2026-12-25, because FRED's terms ask for every copy to be destroyed once a term
+  has been broken. These were the data files of the three raw feature snapshots and the three feature tables
+  built from them. The snapshots' manifests are kept: they hold no FRED values, only the SHA-256 hashes that
+  show what v1.0.0 used.
 
 The change and what it means for the pre-registered design: `docs/RESEARCH_DESIGN.md`, Deviation 11.
 
@@ -71,9 +75,10 @@ snapshots (P1 prices `20261106T222941Z_e325d363`; P1 features `20261106T222947Z_
 `20261224T050933Z_49b4d0ca` since 2026-12-24). With the v1.0.0 snapshots and `requirements-lock.txt`, the P1
 forecasts and backtests rebuilt bit-for-bit (verified in fresh clones on 2026-11-07 and 2026-11-12;
 `docs/RESULTS_LOG.md`). Since a macOS update on 2026-12-02 the GARCH-type and HAR forecasts no longer match to
-the last bit (`docs/LIMITATIONS.md` #14). For the four models that use features, the rebuild is not repeated:
-it would train them on FRED data. A fresh copy could not replace the snapshots anyway, because Yahoo revises
-history (dividends, splits, occasional price corrections).
+the last bit (`docs/LIMITATIONS.md` #14). **The four models that use features can no longer be rebuilt as they
+were in v1.0.0**, their 2023-2026 results included, because their FRED inputs were deleted on 2026-12-25. Their
+saved forecasts and results are kept. A fresh copy could not replace the price snapshots either, because Yahoo
+revises history (dividends, splits, occasional price corrections).
 
 ## Licensed data (not used)
 
