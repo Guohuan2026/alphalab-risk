@@ -19,8 +19,9 @@ automated collection without its permission. No result, config value or stored d
 assistant's own choices are listed in `docs/DECISIONS.md` (2026-12-24, last entry).
 
 **Open, for the owner**
-1. Push this work. Until then the public repository still tells readers to download from Yahoo.
-2. The v1.0.0 release page on GitHub says the same. It is edited on GitHub, not by a push.
+1. Push this work: done, merged into `main` on 2026-12-25 (pull request 3).
+2. Correct the v1.0.0 release page on GitHub: done on 2026-12-25 with a dated note. Its original text is
+   unchanged.
 3. Choose a price source whose terms allow the study, for example licensed data through the university
    library. It would need a new deviation in the design and a re-run of all 11 models.
 4. The report PDF is still v1.0.0's and does not carry the new note in `docs/REPORT.md`.
@@ -51,9 +52,9 @@ exploratory: the change was made after every result was known.
 assistant's own choices are listed in `docs/DECISIONS.md` (2026-12-24).
 
 **Open, for the owner**
-1. Push this work to GitHub.
-2. Delete the FRED copies: three raw feature snapshots, `features_daily.parquet` in the three v1.0.0
-   processed folders, and `providers/fred.py`. After that, v1.0.0's feature models cannot be rebuilt.
+1. Push this work to GitHub: done, merged into `main` on 2026-12-25 (pull request 3).
+2. Delete the FRED copies: done on 2026-12-25, so v1.0.0's feature models can no longer be rebuilt.
+   `providers/fred.py` holds no data and stays, unused (`docs/DECISIONS.md`, 2026-12-25).
 3. The lockbox results of v1.0.0 still rest on FRED features. They were not re-run.
 4. The report PDF is still v1.0.0's and does not carry the new note in `docs/REPORT.md`.
 
